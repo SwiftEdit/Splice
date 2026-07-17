@@ -1,0 +1,18 @@
+Qt is available under the GNU Lesser General Public License (LGPL) version 3.
+
+This project uses Qt under the LGPL v3 license terms.
+Qt is dynamically linked to comply with LGPL requirements.
+
+Copyright (C) The Qt Company Ltd.
+
+Full license text: https://www.qt.io/licensing/
+LGPL v3: https://www.gnu.org/licenses/lgpl-3.0.html
+
+---
+
+Users of this application have the right to:
+- Obtain the source code of the Qt libraries used
+- Replace the Qt libraries with modified versions
+- Reverse-engineer for debugging modifications to Qt
+
+Qt libraries are dynamically linked and can be replaced by the end user.

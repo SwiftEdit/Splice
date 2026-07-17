@@ -1,0 +1,21 @@
+FFmpeg is licensed under the GNU Lesser General Public License (LGPL) version 2.1
+or later. Some optional components and optimizations are covered by the
+GNU General Public License (GPL) version 2 or later.
+
+Full license text: https://www.ffmpeg.org/legal.html
+
+This project uses FFmpeg under the LGPL v2.1+ license terms.
+FFmpeg is dynamically linked to comply with LGPL requirements.
+
+---
+
+GNU LESSER GENERAL PUBLIC LICENSE
+Version 2.1, February 1999
+
+Copyright (C) 1991, 1999 Free Software Foundation, Inc.
+51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA
+
+Everyone is permitted to copy and distribute verbatim copies of this license
+document, but changing it is not allowed.
+
+(Full LGPL 2.1 text available at: https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html)

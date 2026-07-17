@@ -1,0 +1,13 @@
+{
+    "name": "swiftedit-video",
+    "version-string": "0.1.0",
+    "description": "A user-friendly and professional video editor",
+    "dependencies": [
+        {
+            "name": "ffmpeg",
+            "features": ["avcodec", "avformat", "avfilter", "swresample", "swscale"]
+        },
+        "opencv4",
+        "portaudio"
+    ]
+}

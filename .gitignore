@@ -1,0 +1,45 @@
+# Build directories
+build/
+out/
+cmake-build-*/
+
+# IDE files
+.vs/
+.vscode/settings.json
+.idea/
+*.user
+*.suo
+*.ncb
+*.opendb
+*.db
+*.aps
+
+# Compiled files
+*.o
+*.obj
+*.exe
+*.dll
+*.dylib
+*.so
+*.a
+*.lib
+*.pdb
+*.ilk
+*.exp
+
+# Qt generated
+moc_*.cpp
+ui_*.h
+qrc_*.cpp
+*.pro.user
+
+# vcpkg (submodule is tracked, but installed packages are not)
+vcpkg_installed/
+
+# OS files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Package manager
+node_modules/
