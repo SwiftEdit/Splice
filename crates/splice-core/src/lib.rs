@@ -1,0 +1,33 @@
+//! Splice core data model.
+//!
+//! Everything in here is plain data: cheap to clone, `Send + Sync`, and
+//! serialisable. The playback engine works on immutable `Arc<Timeline>`
+//! snapshots, so an edit never has to pause or lock the player.
+
+pub mod clip;
+pub mod edit;
+pub mod history;
+pub mod ids;
+pub mod layout;
+pub mod layout_info;
+pub mod layout_matrix;
+pub mod media;
+pub mod pan;
+pub mod project;
+pub mod speaker;
+pub mod time;
+pub mod timeline;
+pub mod track;
+
+pub use clip::{Clip, ClipAudio, Transform};
+pub use ids::{ClipId, MediaId, TrackId};
+pub use layout::ChannelLayout;
+pub use layout_info::PRESETS;
+pub use pan::SurroundPan;
+pub use speaker::{Speaker, SPEAKERS};
+pub use layout_matrix::PanMatrix;
+pub use media::{MediaInfo, MediaKind};
+pub use project::Project;
+pub use time::{FrameRate, Timecode, SAMPLE_RATE};
+pub use timeline::Timeline;
+pub use track::{Track, TrackKind};

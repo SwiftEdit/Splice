@@ -1,0 +1,170 @@
+use crate::autopilot::Autopilot;
+use crate::editor::{Editor, EditorRequest};
+use crate::settings::AppSettings;
+use crate::splash::{BootReport, Splash};
+use crate::welcome::{Welcome, WelcomeAction};
+use egui::{ViewportCommand, Vec2};
+use splice_core::{ChannelLayout, Project, Timeline, TrackKind};
+use std::path::PathBuf;
+
+pub enum Stage {
+    Splash(Splash),
+    Welcome(Welcome),
+    Editor(Box<Editor>),
+}
+
+pub struct SpliceApp {
+    pub stage: Stage,
+    pub settings: AppSettings,
+    boot: BootReport,
+    autopilot: Option<Autopilot>,
+}
+
+impl SpliceApp {
+    pub fn new(cc: &eframe::CreationContext<'_>) -> Self {
+        splice_ui::setup(&cc.egui_ctx);
+        Self { stage: Stage::Splash(Splash::new()), settings: AppSettings::load(), boot: BootReport::default(), autopilot: Autopilot::from_env() }
+    }
+
+    pub fn goto_welcome(&mut self, ctx: &egui::Context) {
+        let info = vec![
+            ("Media engine".to_string(), self.boot.ffmpeg.clone().map(|v| format!("FFmpeg {v}")).unwrap_or("not found".into())),
+            ("Audio".to_string(), self.boot.audio_device.clone().map(|d| shorten(&d, 22)).unwrap_or("no device".into())),
+            ("Version".to_string(), splice_ui::brand::VERSION.to_string()),
+        ];
+        self.stage = Stage::Welcome(Welcome::new(demo_dir(), info));
+        resize_window(ctx, crate::welcome::SIZE.into(), true);
+    }
+
+    pub fn open_editor(&mut self, ctx: &egui::Context, project: Project, demo: Option<PathBuf>) {
+        if let Some(path) = &project.path {
+            self.settings.touch_recent(&project.name, path.clone());
+        }
+        let editor = Editor::new(project, &self.settings, demo);
+        self.stage = Stage::Editor(Box::new(editor));
+        let size = window_size_override().unwrap_or(Vec2::new(1680.0, 980.0));
+        resize_window(ctx, size, true);
+        ctx.send_viewport_cmd(ViewportCommand::Title("Splice".into()));
+    }
+
+    fn handle_welcome(&mut self, ctx: &egui::Context, action: WelcomeAction) {
+        match action {
+            WelcomeAction::New(spec) => {
+                let mut tl = Timeline::new("Timeline 1", spec.rate, spec.width, spec.height, spec.master);
+                // Replace the default tracks with the ones chosen in the dialog.
+                tl.tracks.clear();
+                (0..spec.video_tracks).for_each(|_| {
+                    tl.add_track(TrackKind::Video, ChannelLayout::Stereo);
+                });
+                (0..spec.audio_tracks).for_each(|_| {
+                    tl.add_track(TrackKind::Audio, spec.audio_layout);
+                });
+                self.open_editor(ctx, Project::new(spec.name, tl), None);
+            }
+            WelcomeAction::Open(path) => self.open_path(ctx, path),
+            WelcomeAction::OpenDialog => {
+                let file = rfd::FileDialog::new().add_filter("Splice Project", &[splice_core::project::PROJECT_EXTENSION]).pick_file();
+                if let Some(path) = file {
+                    self.open_path(ctx, path);
+                }
+            }
+            WelcomeAction::Demo(dir) => {
+                let tl = Timeline::new("Summer Coast — Edit", splice_core::FrameRate::FPS_25, 1920, 1080, splice_core::ChannelLayout::Surround714);
+                self.open_editor(ctx, Project::new("Splice Demo", tl), Some(dir));
+            }
+        }
+    }
+
+    fn open_path(&mut self, ctx: &egui::Context, path: PathBuf) {
+        match Project::load(&path) {
+            Ok(p) => self.open_editor(ctx, p, None),
+            Err(e) => {
+                rfd::MessageDialog::new().set_title("Splice").set_description(format!("Could not open project:\n{e}")).show();
+            }
+        }
+    }
+}
+
+impl eframe::App for SpliceApp {
+    fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+        let ctx = ui.ctx().clone();
+        let mut next: Option<Box<dyn FnOnce(&mut SpliceApp)>> = None;
+        match &mut self.stage {
+            Stage::Splash(s) => {
+                s.ui(ui);
+                if let Some(report) = s.finished() {
+                    self.boot = report;
+                    let c = ctx.clone();
+                    next = Some(Box::new(move |app| {
+                        app.goto_welcome(&c);
+                        // `splice <project.splice>` (file association / "Open with")
+                        if let Some(path) = std::env::args_os().nth(1).map(PathBuf::from).filter(|p| p.is_file()) {
+                            app.open_path(&c, path);
+                        }
+                    }));
+                }
+            }
+            Stage::Welcome(w) => {
+                if let Some(action) = w.ui(ui, &self.settings) {
+                    let c = ctx.clone();
+                    next = Some(Box::new(move |app| app.handle_welcome(&c, action)));
+                }
+            }
+            Stage::Editor(e) => {
+                e.ui(ui);
+                match e.take_request() {
+                    Some(EditorRequest::CloseProject) => {
+                        let c = ctx.clone();
+                        next = Some(Box::new(move |app| app.goto_welcome(&c)));
+                    }
+                    Some(EditorRequest::Saved(name, path)) => self.settings.touch_recent(&name, path),
+                    None => {}
+                }
+            }
+        }
+        if let Some(f) = next {
+            f(self);
+        }
+        if let Some(mut ap) = self.autopilot.take() {
+            let keep = ap.tick(self, &ctx);
+            if keep {
+                self.autopilot = Some(ap);
+            }
+        }
+    }
+}
+
+pub fn resize_window(ctx: &egui::Context, size: Vec2, decorated: bool) {
+    ctx.send_viewport_cmd(ViewportCommand::Decorations(decorated));
+    ctx.send_viewport_cmd(ViewportCommand::Resizable(true));
+    ctx.send_viewport_cmd(ViewportCommand::InnerSize(size));
+    if let Some(monitor) = ctx.input(|i| i.viewport().monitor_size) {
+        let pos = ((monitor - size) * 0.5).max(Vec2::ZERO);
+        ctx.send_viewport_cmd(ViewportCommand::OuterPosition(pos.to_pos2()));
+    }
+}
+
+fn window_size_override() -> Option<Vec2> {
+    let v = std::env::var("SPLICE_WINDOW_SIZE").ok()?;
+    let (w, h) = v.split_once('x')?;
+    Some(Vec2::new(w.parse().ok()?, h.parse().ok()?))
+}
+
+/// Demo media shipped by the installer (`demo-media/` next to the binary) or
+/// pointed to by `SPLICE_DEMO_MEDIA`.
+fn demo_dir() -> Option<PathBuf> {
+    if let Some(d) = std::env::var_os("SPLICE_DEMO_MEDIA") {
+        return Some(PathBuf::from(d));
+    }
+    let exe = std::env::current_exe().ok()?;
+    let d = exe.parent()?.join("demo-media");
+    d.is_dir().then_some(d)
+}
+
+fn shorten(s: &str, n: usize) -> String {
+    if s.chars().count() <= n {
+        s.to_string()
+    } else {
+        format!("{}…", s.chars().take(n - 1).collect::<String>())
+    }
+}

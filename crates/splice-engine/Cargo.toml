@@ -1,0 +1,13 @@
+[package]
+name = "splice-engine"
+version.workspace = true
+edition.workspace = true
+description = "Splice playback engine: frame cache, background prefetch, surround mixer, audio output"
+
+[dependencies]
+splice-core.workspace = true
+splice-media.workspace = true
+cpal.workspace = true
+arc-swap.workspace = true
+parking_lot.workspace = true
+log.workspace = true

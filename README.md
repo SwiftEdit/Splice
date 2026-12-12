@@ -1,9 +1,93 @@
 <div align="center">
 
-# SwiftEdit Video
+<img src="assets/brand/splice-256.png" width="112" alt="Splice logo">
 
-SwiftEdit Video is a user-friendly and professional video editor!
+# Splice
 
-</div><img width="2000" height="2000" alt="SEv" src="https://github.com/user-attachments/assets/e769b733-ce8c-4843-9750-8888f2314fa3" />
+**Video editor by SwiftEdit — written entirely in Rust**
 
+</div>
 
+![Splice editor](docs/screenshots/04-editor.png)
+
+## Features
+
+- **Playback without interruptions while editing** — the timeline is an
+  immutable snapshot (`Arc<Timeline>` + `ArcSwap`); frames are cached by
+  *(media, source frame)*, so cutting, moving or trimming never empties the
+  cache. Decoder threads prepare the frames ahead of the playhead, the audio
+  clock drives the picture, and the viewer never waits for a frame.
+- **Layout inspired by professional editors** — Media Pool, source and
+  program viewer, Inspector, Effects Library, multi-track timeline, mixer,
+  pages *Media · Edit · Audio · Deliver*.
+- **Surround & immersive audio** — Mono, Stereo, 2.1, LCR, Quad, 5.0, 5.1,
+  6.1, 7.1, 5.1.2, 5.1.4, 7.1.2, 7.1.4, 9.1.6 and **your own speaker layouts**:
+  ear level, height speakers (top) and up to two subwoofers, saved as your own
+  presets. 3D panner with height and LFE send, per-channel meters, multichannel
+  files automatically get a matching track.
+- **New project dialog** — format (16:9, 9:16, 1:1, 4:5, 4:3, 17:9, 21:9),
+  resolution up to 8K or custom, 23.976–120 fps, master bus, starting tracks.
+- **Render** — H.264, H.265, ProRes 422, YouTube; immersive layouts are
+  rendered as multichannel PCM in MOV (e.g. 12 channels for 7.1.4).
+- **Custom start screen and installer** — splash screen, project overview and
+  a single-file setup with its own window design, components, shortcuts,
+  `.splice` file association and an uninstaller.
+
+## Screenshots
+
+| | |
+|---|---|
+| ![Splash](docs/screenshots/01-splash.png) | ![Start](docs/screenshots/02-start.png) |
+| ![New project](docs/screenshots/03-new-project.png) | ![Surround panner](docs/screenshots/05-surround-panner.png) |
+| ![Audio](docs/screenshots/06-audio-page.png) | ![Speaker layout](docs/screenshots/08-speaker-layout.png) |
+| ![Deliver](docs/screenshots/07-deliver.png) | ![Setup](docs/screenshots/setup-1-welcome.png) |
+
+More in [`docs/screenshots`](docs/screenshots).
+
+## Build
+
+Requirements: a current stable Rust and FFmpeg (`ffmpeg` + `ffprobe`) — either
+on the `PATH`, next to `splice(.exe)` or in its `bin/` folder.
+
+```bash
+cargo run --release -p splice
+```
+
+```bash
+cargo test --workspace
+```
+
+Linux additionally needs the usual X11/Wayland and ALSA development packages
+(`libasound2-dev`, `libxkbcommon-dev`, …).
+
+### Building the installer
+
+```bash
+FFMPEG_BIN_DIR=/path/to/ffmpeg/bin WITH_DEMO=1 scripts/package.sh
+```
+
+This produces `dist/Splice-Setup-<version>-<os>[.exe]`: the setup program with
+the payload (Splice, licenses, optional FFmpeg and demo media) appended to it.
+On Windows, run the script in Git Bash and pass the `bin` folder of an LGPL
+"shared" FFmpeg build. The Windows executables embed the icon from
+`assets/brand/splice.ico`.
+
+## Architecture
+
+| Crate | Purpose |
+|---|---|
+| `crates/splice-core` | Data model: timeline, clips, edits, undo, speaker layouts, routing matrices |
+| `crates/splice-media` | FFmpeg as a separate process: probe, video/audio decoding, waveforms, thumbnails |
+| `crates/splice-engine` | Playback: frame cache, look-ahead decoders, surround mixer, audio output (cpal) |
+| `crates/splice-ui` | Theme, fonts, icons, logo (shared by the app and the installer) |
+| `apps/splice` | The editor (egui/eframe) |
+| `apps/splice-installer` | `splice-setup` (installer) and `splice-pack` (packaging) |
+
+Demo media: `scripts/make-demo-media.sh <dir>` generates synthetic clips
+(including 5.1 and 7.1.4 audio). Start the app with `SPLICE_DEMO_MEDIA=<dir>` to
+get the "Splice Demo" project on the start screen.
+
+## Licenses
+
+Fonts: Instrument Sans and Red Hat Mono (SIL OFL 1.1), icons: Tabler Icons
+(MIT), FFmpeg (LGPL, used as a separate program). See [`licenses/`](licenses).

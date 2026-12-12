@@ -1,0 +1,11 @@
+[package]
+name = "splice-media"
+version.workspace = true
+edition.workspace = true
+description = "Media probing and decoding for Splice (FFmpeg process backend)"
+
+[dependencies]
+splice-core.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+log.workspace = true

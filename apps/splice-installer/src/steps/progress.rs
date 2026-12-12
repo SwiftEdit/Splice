@@ -1,0 +1,42 @@
+use crate::app::Installer;
+use crate::components::mb;
+use egui::{CornerRadius, RichText, Vec2};
+use splice_ui::{brand, fonts, theme};
+
+pub fn show(app: &mut Installer, ui: &mut egui::Ui) {
+    let Some(job) = &app.job else { return };
+    let s = job.lock().unwrap().clone();
+    let done = s.finished && s.error.is_none();
+    let sub = if done { "All files are in place." } else { "Please wait while Splice is being installed." };
+    super::title(ui, if done { "Installation complete" } else { "Installing Splice…" }, sub);
+    let frac = if s.total_bytes == 0 { 1.0 } else { s.done_bytes as f32 / s.total_bytes as f32 };
+    let (bar, _) = ui.allocate_exact_size(Vec2::new(ui.available_width(), 8.0), egui::Sense::hover());
+    ui.painter().rect_filled(bar, CornerRadius::same(4), theme::BG_WIDGET);
+    let mut fill = bar;
+    fill.set_width(bar.width() * frac.clamp(0.01, 1.0));
+    brand::paint_gradient_bar(ui.painter(), fill);
+    ui.add_space(8.0);
+    ui.horizontal(|ui| {
+        ui.label(RichText::new(format!("{} of {}", mb(s.done_bytes), mb(s.total_bytes))).font(fonts::mono(11.5)).color(theme::TEXT_DIM));
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            ui.label(RichText::new(format!("{:.0} %", frac * 100.0)).font(fonts::mono(11.5)).color(theme::TEXT));
+        });
+    });
+    ui.add_space(14.0);
+    egui::Frame::new().fill(theme::BG_DEEP).corner_radius(8).inner_margin(12).show(ui, |ui| {
+        ui.set_width(ui.available_width());
+        ui.set_min_height(170.0);
+        if !s.finished {
+            ui.label(RichText::new(format!("Copying {}", s.current)).font(fonts::mono(11.0)).color(theme::TEXT));
+        }
+        for line in s.log.iter().rev().take(8).rev() {
+            ui.horizontal(|ui| {
+                ui.label(RichText::new(splice_ui::icons::CHECK).font(fonts::regular(12.0)).color(theme::METER_LOW));
+                ui.label(RichText::new(line).font(fonts::mono(11.0)).color(theme::TEXT_DIM));
+            });
+        }
+        if let Some(e) = &s.error {
+            ui.label(RichText::new(format!("Installation failed: {e}")).color(theme::MUTE));
+        }
+    });
+}

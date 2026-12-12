@@ -1,0 +1,20 @@
+SPLICE — SOFTWARE LICENSE
+Copyright © 2026 SwiftEdit. All rights reserved.
+
+1. Grant. SwiftEdit grants you a personal, non-exclusive license to install and use Splice on computers you own or control.
+
+2. Your content. Projects, media and renders you create with Splice belong to you. Splice does not upload your files anywhere.
+
+3. Restrictions. You may not sell, rent or redistribute Splice itself without permission from SwiftEdit.
+
+4. No warranty. Splice is provided "as is", without warranty of any kind. Always keep backups of your media and projects.
+
+THIRD-PARTY COMPONENTS
+Splice is written in Rust and includes open-source software, each under its own license (full texts are installed in the "licenses" folder):
+
+• egui / eframe — MIT or Apache-2.0
+• cpal (audio output) — Apache-2.0
+• resvg — MIT or Apache-2.0
+• FFmpeg (media engine, separate program, dynamically used) — LGPL-2.1+
+• Instrument Sans, Red Hat Mono (fonts) — SIL Open Font License 1.1
+• Tabler Icons — MIT

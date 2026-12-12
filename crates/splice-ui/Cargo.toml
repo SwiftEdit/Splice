@@ -1,0 +1,12 @@
+[package]
+name = "splice-ui"
+version.workspace = true
+edition.workspace = true
+description = "Shared look & feel of Splice and its installer: theme, fonts, icons, brand"
+
+[dependencies]
+egui.workspace = true
+resvg = "0.50"
+
+[dev-dependencies]
+image = { version = "0.25", default-features = false, features = ["png", "ico"] }

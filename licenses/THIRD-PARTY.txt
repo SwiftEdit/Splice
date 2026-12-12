@@ -1,0 +1,29 @@
+Splice — third-party software
+=============================
+
+Splice is written in Rust. It links the following open-source crates
+(and their dependencies), each under its own permissive license:
+
+  egui, eframe, egui_extras ...... MIT OR Apache-2.0
+  cpal ........................... Apache-2.0
+  resvg / usvg / tiny-skia ....... MIT OR Apache-2.0
+  crossbeam-channel, arc-swap,
+  parking_lot, serde, serde_json,
+  image, rfd, dirs, log .......... MIT OR Apache-2.0
+
+The full license list of all crates can be produced with
+`cargo about` or `cargo license` from the source tree.
+
+FFmpeg
+------
+Splice uses FFmpeg (https://ffmpeg.org) as a separate program
+(ffmpeg / ffprobe) for decoding and encoding. FFmpeg is licensed under
+the GNU Lesser General Public License 2.1 or later. If FFmpeg is bundled
+with this installation it is located in the "bin" folder, unmodified;
+its source code is available from https://ffmpeg.org/download.html.
+
+Fonts and icons
+---------------
+  Instrument Sans ................ SIL Open Font License 1.1 (OFL-InstrumentSans.txt)
+  Red Hat Mono ................... SIL Open Font License 1.1 (OFL-RedHatMono.txt)
+  Tabler Icons ................... MIT (MIT-TablerIcons.txt)

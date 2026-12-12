@@ -1,0 +1,13 @@
+//! Look & feel shared by the Splice editor and the Splice installer.
+
+pub mod brand;
+pub mod fonts;
+pub mod icons;
+pub mod theme;
+pub mod widgets;
+
+/// Installs fonts and the dark theme. Call once at start-up.
+pub fn setup(ctx: &egui::Context) {
+    fonts::install(ctx);
+    theme::apply(ctx);
+}

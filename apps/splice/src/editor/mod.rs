@@ -1,0 +1,280 @@
+//! The main editing window.
+
+mod assets;
+mod commands;
+mod compositor;
+mod deliver;
+mod demo;
+mod effects;
+pub mod export;
+mod generators;
+mod inspector;
+mod media_pool;
+mod mixer;
+mod pagebar;
+mod shortcuts;
+mod surround_pad;
+mod timeline;
+mod topbar;
+mod viewer;
+
+pub use media_pool::elide;
+pub use pagebar::Page;
+
+use crate::settings::AppSettings;
+use egui::{Frame, Panel};
+use splice_core::history::History;
+use splice_core::{ClipId, MediaId, Project};
+use splice_engine::{Engine, EngineSettings};
+use splice_ui::theme;
+use std::path::PathBuf;
+use std::sync::Arc;
+use std::time::Instant;
+
+pub enum EditorRequest {
+    CloseProject,
+    Saved(String, PathBuf),
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Tool {
+    Select,
+    Blade,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum InspectorTab {
+    Video,
+    Audio,
+    File,
+}
+
+pub struct Panels {
+    pub pool: bool,
+    pub effects: bool,
+    pub inspector: bool,
+    pub mixer: bool,
+}
+
+/// Source viewer state (media pool preview).
+#[derive(Default)]
+pub struct SourceMonitor {
+    pub media: Option<MediaId>,
+    /// Position inside the source, in timeline frames.
+    pub frame: i64,
+    pub mark_in: Option<i64>,
+    pub mark_out: Option<i64>,
+}
+
+pub struct Editor {
+    pub project: Project,
+    pub engine: Engine,
+    pub history: History,
+    pub assets: assets::Assets,
+    pub selection: Vec<ClipId>,
+    pub source: SourceMonitor,
+    pub tl_view: timeline::TimelineView,
+    pub tool: Tool,
+    pub snapping: bool,
+    pub linked_selection: bool,
+    pub page: Page,
+    pub show: Panels,
+    pub inspector_tab: InspectorTab,
+    pub meters: mixer::MeterDisplay,
+    pub layers: compositor::LayerTextures,
+    pub deliver: deliver::DeliverState,
+    pub designer: crate::layouts::LayoutDesigner,
+    pub pool: media_pool::PoolState,
+    pub effects_category: usize,
+    pub demo: Option<demo::DemoBuilder>,
+    /// Generated media waiting to be placed once imported: (file, track, frame).
+    pub pending_place: Vec<(PathBuf, Option<splice_core::TrackId>, i64)>,
+    toast: Option<(String, Instant)>,
+    request: Option<EditorRequest>,
+    coalesce: Option<(String, Instant)>,
+    pub dirty: bool,
+}
+
+impl Editor {
+    pub fn new(project: Project, settings: &AppSettings, demo_dir: Option<PathBuf>) -> Self {
+        let engine_settings = EngineSettings {
+            cache_bytes: (settings.cache_gb.max(0.25) * (1u64 << 30) as f32) as usize,
+            lookahead_secs: settings.lookahead_secs as f64,
+            ..Default::default()
+        };
+        let engine = Engine::new(project.timeline.clone(), engine_settings);
+        let mut editor = Self {
+            engine,
+            history: History::default(),
+            assets: assets::Assets::new(),
+            selection: Vec::new(),
+            source: SourceMonitor::default(),
+            tl_view: timeline::TimelineView::default(),
+            tool: Tool::Select,
+            snapping: true,
+            linked_selection: true,
+            page: Page::Edit,
+            show: Panels { pool: true, effects: true, inspector: true, mixer: true },
+            inspector_tab: InspectorTab::Video,
+            meters: mixer::MeterDisplay::default(),
+            layers: compositor::LayerTextures::default(),
+            deliver: deliver::DeliverState::new(&project),
+            designer: Default::default(),
+            pool: media_pool::PoolState::default(),
+            effects_category: 0,
+            demo: None,
+            pending_place: Vec::new(),
+            toast: None,
+            request: None,
+            coalesce: None,
+            dirty: false,
+            project,
+        };
+        for info in editor.project.media.clone() {
+            editor.engine.add_media(info.clone(), None);
+            editor.assets.prepare(info);
+        }
+        editor.engine.set_timeline(Arc::new(editor.project.timeline.clone()));
+        if let Some(dir) = demo_dir {
+            editor.demo = Some(demo::DemoBuilder::start(&mut editor, dir));
+        }
+        editor
+    }
+
+    pub fn take_request(&mut self) -> Option<EditorRequest> {
+        self.request.take()
+    }
+
+    pub fn toast(&mut self, msg: impl Into<String>) {
+        self.toast = Some((msg.into(), Instant::now()));
+    }
+
+    pub fn ui(&mut self, ui: &mut egui::Ui) {
+        let ctx = ui.ctx().clone();
+        let new_media = self.assets.poll(&ctx, &mut self.project, &self.engine);
+        self.place_pending(&new_media);
+        if let Some(mut d) = self.demo.take() {
+            d.tick(self);
+            self.demo = Some(d);
+        }
+        shortcuts::handle(self, &ctx);
+        self.handle_dropped_files(&ctx);
+        self.meters.update(&self.engine);
+
+        Panel::top("topbar").exact_size(36.0).frame(Frame::NONE.fill(theme::BG)).show(ui, |ui| topbar::show(self, ui));
+        Panel::bottom("pagebar").exact_size(40.0).frame(Frame::NONE.fill(theme::BG)).show(ui, |ui| pagebar::show(self, ui));
+        match self.page {
+            Page::Edit => self.edit_page(ui),
+            Page::Media => self.media_page(ui),
+            Page::Audio => self.audio_page(ui),
+            Page::Deliver => deliver::page(self, ui),
+        }
+        if let Some((target, layout)) = self.designer.show(&ctx) {
+            self.apply_layout(target, layout);
+        }
+        self.paint_toast(&ctx);
+        if self.engine.is_playing() || self.assets.busy() || self.demo.as_ref().is_some_and(|d| !d.assembled) {
+            ctx.request_repaint();
+        } else {
+            ctx.request_repaint_after(std::time::Duration::from_millis(120));
+        }
+    }
+
+    fn edit_page(&mut self, ui: &mut egui::Ui) {
+        let h = ui.available_height();
+        Panel::top("upper").resizable(true).default_size(h * 0.47).min_size(240.0).frame(Frame::NONE.fill(theme::LINE)).show(ui, |ui| {
+            if self.show.pool {
+                Panel::left("pool").resizable(true).default_size(430.0).min_size(260.0).frame(panel_frame()).show(ui, |ui| media_pool::show(self, ui));
+            }
+            if self.show.inspector {
+                Panel::right("inspector").resizable(true).default_size(350.0).min_size(280.0).frame(panel_frame()).show(ui, |ui| inspector::show(self, ui));
+            }
+            egui::CentralPanel::default().frame(panel_frame()).show(ui, |ui| viewer::show_dual(self, ui));
+        });
+        egui::CentralPanel::default().frame(Frame::NONE.fill(theme::LINE)).show(ui, |ui| {
+            if self.show.effects {
+                Panel::left("effects").resizable(true).default_size(430.0).min_size(220.0).frame(panel_frame()).show(ui, |ui| effects::show(self, ui));
+            }
+            if self.show.mixer {
+                Panel::right("mixer").resizable(true).default_size(350.0).min_size(200.0).frame(panel_frame()).show(ui, |ui| mixer::show(self, ui, false));
+            }
+            egui::CentralPanel::default().frame(panel_frame()).show(ui, |ui| timeline::show(self, ui));
+        });
+    }
+
+    fn media_page(&mut self, ui: &mut egui::Ui) {
+        egui::CentralPanel::default().frame(Frame::NONE.fill(theme::LINE)).show(ui, |ui| {
+            Panel::right("media-inspector").resizable(true).default_size(380.0).frame(panel_frame()).show(ui, |ui| {
+                self.inspector_tab = InspectorTab::File;
+                inspector::show(self, ui)
+            });
+            Panel::top("media-viewer").resizable(true).default_size(ui.available_height() * 0.5).frame(panel_frame()).show(ui, |ui| {
+                viewer::show_single(self, ui, true)
+            });
+            egui::CentralPanel::default().frame(panel_frame()).show(ui, |ui| media_pool::show(self, ui));
+        });
+    }
+
+    fn audio_page(&mut self, ui: &mut egui::Ui) {
+        egui::CentralPanel::default().frame(Frame::NONE.fill(theme::LINE)).show(ui, |ui| {
+            Panel::right("audio-mixer").resizable(true).default_size(620.0).min_size(300.0).frame(panel_frame()).show(ui, |ui| mixer::show(self, ui, true));
+            Panel::top("audio-viewer").resizable(true).default_size(250.0).frame(panel_frame()).show(ui, |ui| viewer::show_single(self, ui, false));
+            egui::CentralPanel::default().frame(panel_frame()).show(ui, |ui| timeline::show(self, ui));
+        });
+    }
+
+    fn place_pending(&mut self, new_media: &[MediaId]) {
+        for id in new_media {
+            let Some(path) = self.project.media(*id).map(|m| m.path.clone()) else { continue };
+            if let Some(i) = self.pending_place.iter().position(|(p, _, _)| *p == path) {
+                let (_, track, frame) = self.pending_place.remove(i);
+                self.insert_media(*id, track, frame, None);
+            }
+        }
+    }
+
+    fn handle_dropped_files(&mut self, ctx: &egui::Context) {
+        let files: Vec<PathBuf> = ctx.input(|i| i.raw.dropped_files.iter().map(|f| f.path().to_path_buf()).filter(|p| !p.as_os_str().is_empty()).collect());
+        if !files.is_empty() {
+            let n = files.len();
+            for f in files {
+                self.assets.import_file(f, "Master");
+            }
+            self.toast(format!("Importing {n} file(s)…"));
+        }
+    }
+
+    fn paint_toast(&mut self, ctx: &egui::Context) {
+        let Some((msg, at)) = &self.toast else { return };
+        let age = at.elapsed().as_secs_f32();
+        if age > 3.0 {
+            self.toast = None;
+            return;
+        }
+        let alpha = (3.0 - age).clamp(0.0, 1.0);
+        egui::Area::new(egui::Id::unique("toast")).anchor(egui::Align2::CENTER_BOTTOM, egui::vec2(0.0, -56.0)).show(ctx, |ui| {
+            Frame::popup(ui.style()).fill(theme::BG_HEADER.gamma_multiply(alpha)).show(ui, |ui| {
+                ui.label(egui::RichText::new(msg).color(theme::TEXT.gamma_multiply(alpha)));
+            });
+        });
+        ctx.request_repaint();
+    }
+
+    // ---- autopilot hooks (documentation screenshots) ----
+
+    pub fn demo_ready(&self) -> bool {
+        self.demo.as_ref().is_some_and(|d| d.assembled)
+    }
+
+    pub fn autopilot_prepare_edit(&mut self) {
+        demo::prepare_screenshot(self);
+    }
+
+    pub fn autopilot_select_surround(&mut self) {
+        demo::select_surround(self);
+    }
+}
+
+pub fn panel_frame() -> Frame {
+    Frame::NONE.fill(theme::BG_PANEL).outer_margin(egui::Margin::same(1))
+}

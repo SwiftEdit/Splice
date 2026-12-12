@@ -1,0 +1,28 @@
+[package]
+name = "splice"
+version.workspace = true
+edition.workspace = true
+description = "Splice — professional video editor by SwiftEdit"
+
+[[bin]]
+name = "splice"
+path = "src/main.rs"
+
+[dependencies]
+splice-core.workspace = true
+splice-media.workspace = true
+splice-engine.workspace = true
+splice-ui.workspace = true
+eframe.workspace = true
+egui.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+rfd.workspace = true
+image.workspace = true
+dirs.workspace = true
+log.workspace = true
+env_logger.workspace = true
+cpal.workspace = true
+
+[build-dependencies]
+winresource = "0.1"
