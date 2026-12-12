@@ -1,6 +1,6 @@
 # Builds the Windows installer (Splice-Setup.exe) from main and publishes it
-# as the single rolling release "latest". No workflow artifacts are stored:
-# the previous setup file in the release is simply replaced.
+# as a new release per build (v<version>-build.<n>), marked as latest.
+# No workflow artifacts are stored and only the newest 5 releases are kept.
 name: Windows installer
 
 on:
@@ -70,21 +70,22 @@ jobs:
           mv dist/Splice-Setup-*-windows.exe dist/Splice-Setup.exe
           ls -l dist
 
-      - name: Publish release "latest"
+      - name: Publish release
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
+          KEEP: 5
         run: |
           version=$(grep -m1 '^version' Cargo.toml | cut -d'"' -f2)
-          title="Splice $version (latest build)"
+          tag="v$version-build.$GITHUB_RUN_NUMBER"
           notes="Windows installer built from \`${GITHUB_SHA::7}\`: $(git log -1 --format=%s)
           Built $(date -u '+%Y-%m-%d %H:%M UTC'). Download **Splice-Setup.exe** below and run it."
-          # Move the "latest" tag to this commit (create it on the first run).
-          gh api -X PATCH "repos/$GITHUB_REPOSITORY/git/refs/tags/latest" -f sha="$GITHUB_SHA" -F force=true > /dev/null 2>&1 \
-            || gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref=refs/tags/latest -f sha="$GITHUB_SHA" > /dev/null
-          if gh release view latest > /dev/null 2>&1; then
-            gh release edit latest --title "$title" --notes "$notes" --latest
-          else
-            gh release create latest --title "$title" --notes "$notes" --latest
-          fi
-          gh release upload latest dist/Splice-Setup.exe --clobber
+          # One release per build, marked as latest, so
+          # releases/latest/download/Splice-Setup.exe always points to the newest one.
+          gh release create "$tag" dist/Splice-Setup.exe --target "$GITHUB_SHA" \
+            --title "Splice $version (build $GITHUB_RUN_NUMBER)" --notes "$notes" --latest
+          # Keep only the newest builds (and drop the old rolling "latest" release).
+          gh release delete latest --yes --cleanup-tag 2>/dev/null || true
+          gh release list --limit 100 --json tagName,createdAt \
+            --jq 'map(select(.tagName | contains("-build."))) | sort_by(.createdAt) | reverse | .[(env.KEEP | tonumber):] | .[].tagName' \
+            | while read -r old; do gh release delete "$old" --yes --cleanup-tag; done
