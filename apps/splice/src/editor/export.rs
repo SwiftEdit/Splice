@@ -304,7 +304,7 @@ pub fn start(project: &Project, s: &ExportSettings) -> Result<ExportJob, String>
         }
         let ok = child.wait().map(|s| s.success()).unwrap_or(false);
         *st.lock().unwrap() = if ok {
-            (1.0, format!("Done — {}", out.display()))
+            (1.0, format!("Done: {}", out.display()))
         } else {
             (0.0, format!("Render failed: {}", err.lines().last().unwrap_or("unknown error")))
         };

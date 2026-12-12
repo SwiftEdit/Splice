@@ -3,6 +3,7 @@ use crate::{MediaId, MediaInfo, Timeline};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
+
 pub const PROJECT_EXTENSION: &str = "splice";
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -27,7 +28,8 @@ impl Project {
     }
 
     pub fn save(&self, path: &Path) -> std::io::Result<()> {
-        let json = serde_json::to_string_pretty(self)?;
+        let dir = path.parent().unwrap_or(Path::new("."));
+        let json = serde_json::to_string_pretty(&crate::package::to_stored(self, dir))?;
         std::fs::write(path, json)
     }
 
@@ -35,6 +37,7 @@ impl Project {
         let text = std::fs::read_to_string(path)?;
         let mut p: Project = serde_json::from_str(&text)?;
         p.path = Some(path.to_path_buf());
+        crate::package::resolve_loaded(&mut p, path.parent().unwrap_or(Path::new(".")));
         let max = p
             .media
             .iter()

@@ -2,7 +2,7 @@
 name = "splice"
 version.workspace = true
 edition.workspace = true
-description = "Splice — professional video editor by SwiftEdit"
+description = "Splice, video editor by SwiftEdit"
 
 [[bin]]
 name = "splice"

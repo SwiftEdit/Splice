@@ -94,7 +94,7 @@ fn assemble(e: &mut Editor) {
     if let Some(id) = find(e, "Splice_Title") {
         e.insert_media(id, Some(v3), s(21.0), Some((0, s(4.0))));
     }
-    // Voice over (mono), music (stereo) and a 5.1 ambience bed – the 5.1 file
+    // Voice over (mono), music (stereo) and a 5.1 ambience bed. The 5.1 file
     // automatically gets its own 5.1 track.
     if let Some(id) = find(e, "Voice_Over") {
         e.insert_media(id, None, s(2.0), Some((0, s(12.0))));
@@ -105,7 +105,7 @@ fn assemble(e: &mut Editor) {
     if let Some(id) = find(e, "Ambience_5.1") {
         e.insert_media(id, None, s(6.0), Some((s(2.0), s(18.0))));
     }
-    // Immersive 7.1.4 rain bed (height speakers) – gets its own 7.1.4 track.
+    // Immersive 7.1.4 rain bed (height speakers) gets its own 7.1.4 track.
     if let Some(id) = find(e, "Rain_Atmos_7.1.4") {
         e.insert_media(id, None, s(12.0), Some((0, s(14.0))));
     }
@@ -124,7 +124,7 @@ fn assemble(e: &mut Editor) {
     e.history = Default::default();
     e.selection.clear();
     e.engine.seek(s(3.0));
-    e.toast("Demo project ready — press Space to play");
+    e.toast("Demo project ready. Press Space to play.");
 }
 
 pub fn prepare_screenshot(e: &mut Editor) {

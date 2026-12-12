@@ -24,7 +24,7 @@ pub fn integrate(dir: &Path, exe: &Path, flags: (bool, bool, bool), log: &mut dy
     #[cfg(target_os = "macos")]
     {
         let _ = (dir, exe, desktop, menu, assoc);
-        log("Shortcuts are not created on macOS – drag Splice to the Dock".into());
+        log("Shortcuts are not created on macOS. Drag Splice to the Dock".into());
     }
     extras
 }

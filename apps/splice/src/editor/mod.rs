@@ -11,6 +11,8 @@ mod generators;
 mod inspector;
 mod media_pool;
 mod mixer;
+mod package;
+mod prefs;
 mod pagebar;
 mod shortcuts;
 mod surround_pad;
@@ -93,6 +95,10 @@ pub struct Editor {
     request: Option<EditorRequest>,
     coalesce: Option<(String, Instant)>,
     pub dirty: bool,
+    package: Option<package::PackageJob>,
+    pub settings_open: bool,
+    /// Snap pictures to centre / frame edges when dragged in the viewer.
+    pub viewer_snap: bool,
 }
 
 impl Editor {
@@ -128,6 +134,9 @@ impl Editor {
             request: None,
             coalesce: None,
             dirty: false,
+            package: None,
+            settings_open: false,
+            viewer_snap: settings.viewer_snap,
             project,
         };
         for info in editor.project.media.clone() {
@@ -161,7 +170,7 @@ impl Editor {
         self.handle_dropped_files(&ctx);
         self.meters.update(&self.engine);
 
-        Panel::top("topbar").exact_size(36.0).frame(Frame::NONE.fill(theme::BG)).show(ui, |ui| topbar::show(self, ui));
+        Panel::top("topbar").exact_size(topbar::HEIGHT).frame(Frame::NONE.fill(theme::BG)).show(ui, |ui| topbar::show(self, ui));
         Panel::bottom("pagebar").exact_size(40.0).frame(Frame::NONE.fill(theme::BG)).show(ui, |ui| pagebar::show(self, ui));
         match self.page {
             Page::Edit => self.edit_page(ui),
@@ -172,7 +181,10 @@ impl Editor {
         if let Some((target, layout)) = self.designer.show(&ctx) {
             self.apply_layout(target, layout);
         }
+        self.package_ui(&ctx);
+        self.settings_ui(&ctx);
         self.paint_toast(&ctx);
+        splice_ui::window::resize_borders(ui);
         if self.engine.is_playing() || self.assets.busy() || self.demo.as_ref().is_some_and(|d| !d.assembled) {
             ctx.request_repaint();
         } else {
@@ -204,10 +216,7 @@ impl Editor {
 
     fn media_page(&mut self, ui: &mut egui::Ui) {
         egui::CentralPanel::default().frame(Frame::NONE.fill(theme::LINE)).show(ui, |ui| {
-            Panel::right("media-inspector").resizable(true).default_size(380.0).frame(panel_frame()).show(ui, |ui| {
-                self.inspector_tab = InspectorTab::File;
-                inspector::show(self, ui)
-            });
+            Panel::right("media-inspector").resizable(true).default_size(380.0).frame(panel_frame()).show(ui, |ui| inspector::show_media(self, ui));
             Panel::top("media-viewer").resizable(true).default_size(ui.available_height() * 0.5).frame(panel_frame()).show(ui, |ui| {
                 viewer::show_single(self, ui, true)
             });

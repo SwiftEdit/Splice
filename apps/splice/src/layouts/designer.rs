@@ -40,7 +40,7 @@ impl LayoutDesigner {
             ui.set_width(900.0);
             ui.horizontal(|ui| {
                 ui.label(RichText::new(format!("{}  Speaker Layout", icons::SPEAKERPHONE)).font(fonts::semibold(17.0)).color(theme::TEXT));
-                ui.label(RichText::new("click speakers to add or remove them – ear level, height (top) and subwoofers").color(theme::TEXT_FAINT));
+                ui.label(RichText::new("Click speakers to add or remove them: ear level, height (top) and subwoofers.").color(theme::TEXT_FAINT));
             });
             ui.add_space(10.0);
             ui.horizontal_top(|ui| {
@@ -94,7 +94,7 @@ impl LayoutDesigner {
                 let own = store::user_layouts();
                 ui.label(RichText::new("MY LAYOUTS").small().color(theme::TEXT_FAINT));
                 if own.is_empty() {
-                    ui.label(RichText::new("none yet – design one and save it").small().color(theme::TEXT_FAINT));
+                    ui.label(RichText::new("None yet. Design one and save it.").small().color(theme::TEXT_FAINT));
                 }
                 for u in own {
                     ui.horizontal(|ui| {

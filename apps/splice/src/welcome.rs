@@ -5,11 +5,13 @@ use crate::new_project::{ratio_label, NewProjectDialog, NewProjectSpec};
 use crate::settings::AppSettings;
 use egui::{Align2, Color32, CornerRadius, Pos2, Rect, RichText, Sense, Stroke, StrokeKind, Vec2};
 use splice_core::{Project, Timecode, TrackKind};
-use splice_ui::{brand, fonts, icons, theme};
+use splice_ui::widgets::text_fit;
+use splice_ui::{brand, fonts, icons, theme, window};
 use std::collections::HashMap;
 use std::path::PathBuf;
 
-pub const SIZE: [f32; 2] = [1220.0, 740.0];
+pub const SIZE: [f32; 2] = [1220.0, 760.0];
+const TITLE_H: f32 = 34.0;
 
 pub enum WelcomeAction {
     New(NewProjectSpec),
@@ -42,19 +44,24 @@ impl Welcome {
         let mut action = self.new_project.show(ui.ctx()).map(WelcomeAction::New);
         let full = ui.max_rect();
         ui.painter().rect_filled(full, CornerRadius::ZERO, theme::BG_DEEP);
+        let bar = Rect::from_min_size(full.min, Vec2::new(full.width(), TITLE_H));
+        window::drag_area(ui, bar, false);
         let side = Rect::from_min_size(full.min, Vec2::new(250.0, full.height()));
         self.sidebar(ui, side);
         let panel = Rect::from_min_max(Pos2::new(full.right() - 330.0, full.top()), full.max);
         let main = Rect::from_min_max(Pos2::new(side.right(), full.top()), Pos2::new(panel.left(), full.bottom()));
         let cards = self.cards(settings);
-        ui.scope_builder(egui::UiBuilder::new().max_rect(main.shrink2(Vec2::new(36.0, 30.0))), |ui| {
+        let main_inner = Rect::from_min_max(main.min + Vec2::new(36.0, TITLE_H + 8.0), main.max - Vec2::new(36.0, 30.0));
+        ui.scope_builder(egui::UiBuilder::new().max_rect(main_inner), |ui| {
             action = action.take().or(self.projects(ui, &cards));
         });
         ui.painter().rect_filled(panel, CornerRadius::ZERO, theme::BG_PANEL);
         ui.painter().line_segment([panel.left_top(), panel.left_bottom()], Stroke::new(1.0, theme::LINE));
-        ui.scope_builder(egui::UiBuilder::new().max_rect(panel.shrink2(Vec2::new(26.0, 30.0))), |ui| {
+        let panel_inner = Rect::from_min_max(panel.min + Vec2::new(26.0, TITLE_H + 8.0), panel.max - Vec2::new(26.0, 30.0));
+        ui.scope_builder(egui::UiBuilder::new().max_rect(panel_inner), |ui| {
             action = action.take().or(self.info_panel(ui, &cards));
         });
+        window::buttons(ui, bar.with_max_y(bar.top() + 32.0), false);
         action
     }
 
@@ -91,8 +98,9 @@ impl Welcome {
         let mut y = rect.bottom() - 24.0 - self.boot_info.len() as f32 * 18.0;
         p.text(Pos2::new(rect.left() + 24.0, y - 14.0), Align2::LEFT_CENTER, "SYSTEM", fonts::semibold(10.0), theme::TEXT_FAINT);
         for (k, v) in &self.boot_info {
-            p.text(Pos2::new(rect.left() + 24.0, y + 6.0), Align2::LEFT_CENTER, k, fonts::regular(11.0), theme::TEXT_DIM);
-            p.text(Pos2::new(rect.right() - 20.0, y + 6.0), Align2::RIGHT_CENTER, v, fonts::regular(11.0), theme::TEXT_FAINT);
+            let kr = p.text(Pos2::new(rect.left() + 24.0, y + 6.0), Align2::LEFT_CENTER, k, fonts::regular(11.0), theme::TEXT_DIM);
+            let room = rect.right() - 20.0 - kr.right() - 12.0;
+            text_fit(p, Pos2::new(rect.right() - 20.0, y + 6.0), Align2::RIGHT_CENTER, v, fonts::regular(11.0), theme::TEXT_FAINT, room);
             y += 18.0;
         }
     }

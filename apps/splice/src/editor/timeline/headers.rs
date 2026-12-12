@@ -3,7 +3,7 @@ use super::layout::{Geometry, Row};
 use egui::{Align2, CornerRadius, Pos2, Rect, Sense, Stroke, Ui, Vec2};
 use crate::layouts::Target;
 use splice_core::{ChannelLayout, TrackId, TrackKind};
-use splice_ui::widgets::{icon_button, letter_toggle, paint_meter};
+use splice_ui::widgets::{icon_button, letter_toggle, paint_meter, text_fit};
 use splice_ui::{fonts, icons, theme};
 
 pub fn show(e: &mut Editor, ui: &mut Ui, g: &Geometry, rows: &[Row]) {
@@ -15,7 +15,7 @@ pub fn show(e: &mut Editor, ui: &mut Ui, g: &Geometry, rows: &[Row]) {
             continue;
         }
         ui.scope_builder(egui::UiBuilder::new().max_rect(r), |ui| {
-            ui.set_clip_rect(clip);
+            ui.set_clip_rect(clip.intersect(r));
             header(e, ui, r, row);
         });
     }
@@ -23,16 +23,16 @@ pub fn show(e: &mut Editor, ui: &mut Ui, g: &Geometry, rows: &[Row]) {
     let bottom = rows.last().map(|r| clip.top() + r.y + r.h - e.tl_view.scroll_y + 8.0).unwrap_or(clip.top() + 8.0);
     if bottom + 24.0 < clip.bottom() {
         let br = Rect::from_min_size(Pos2::new(clip.left() + 10.0, bottom), Vec2::new(clip.width() - 20.0, 24.0));
-        ui.scope_builder(egui::UiBuilder::new().max_rect(br), |ui| add_track_button(e, ui, true));
+        ui.scope_builder(egui::UiBuilder::new().max_rect(br), |ui| add_track_button(e, ui, true, false));
     }
 }
 
-/// Menu with all track kinds – adding a 5.1 or 7.1 track is one click.
-pub fn add_track_button(e: &mut Editor, ui: &mut Ui, full_width: bool) {
-    let text = format!("{}  Add Track", icons::PLUS);
+/// Menu with all track kinds: adding a 5.1 or 7.1 track is one click.
+pub fn add_track_button(e: &mut Editor, ui: &mut Ui, full_width: bool, compact: bool) {
+    let text = if compact { icons::PLUS.to_string() } else { format!("{}  Add Track", icons::PLUS) };
     let btn = egui::Button::new(egui::RichText::new(text).font(fonts::regular(11.5)).color(theme::TEXT_DIM)).fill(theme::BG_HEADER);
     let btn = if full_width { btn.min_size(Vec2::new(ui.available_width(), 22.0)) } else { btn };
-    let resp = ui.add(btn);
+    let resp = ui.add(btn).on_hover_text("Add a track");
     egui::Popup::menu(&resp).show(|ui| add_track_menu(e, ui));
 }
 
@@ -64,10 +64,13 @@ fn header(e: &mut Editor, ui: &mut Ui, r: Rect, row: &Row) {
     let lb = Rect::from_min_size(r.min + Vec2::new(10.0, 8.0), Vec2::new(30.0, 18.0));
     p.rect_filled(lb, CornerRadius::same(3), if track.locked { theme::BG_WIDGET } else { accent.linear_multiply(0.55) });
     p.text(lb.center(), Align2::CENTER_CENTER, &label, fonts::semibold(11.0), theme::TEXT);
-    p.text(Pos2::new(lb.right() + 8.0, lb.center().y), Align2::LEFT_CENTER, super::super::media_pool::elide(&track.name, 14), fonts::regular(12.0), theme::TEXT);
+    let meters_w = if row.kind == TrackKind::Audio { track.layout.channels() as f32 * 4.0 + 14.0 } else { 8.0 };
+    let gain_w = if row.kind == TrackKind::Audio && track.gain_db != 0.0 { 46.0 } else { 0.0 };
+    let name_room = r.right() - meters_w - gain_w - lb.right() - 14.0;
+    text_fit(&p, Pos2::new(lb.right() + 8.0, lb.center().y), Align2::LEFT_CENTER, &track.name, fonts::regular(12.0), theme::TEXT, name_room);
     let id = track.id;
     // Controls row
-    let ctrl = Rect::from_min_size(Pos2::new(r.left() + 8.0, lb.bottom() + 6.0), Vec2::new(r.width() - 16.0, 22.0));
+    let ctrl = Rect::from_min_size(Pos2::new(r.left() + 8.0, lb.bottom() + 6.0), Vec2::new(r.width() - 8.0 - meters_w, 22.0));
     ui.scope_builder(egui::UiBuilder::new().max_rect(ctrl), |ui| {
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = 3.0;
@@ -125,7 +128,7 @@ fn header(e: &mut Editor, ui: &mut Ui, r: Rect, row: &Row) {
 
 fn layout_badge(e: &mut Editor, ui: &mut Ui, id: TrackId, layout: ChannelLayout) {
     let color = if layout.is_surround() { theme::ACCENT } else { theme::TEXT_DIM };
-    let resp = splice_ui::widgets::badge(ui, &layout.badge(), color).interact(Sense::click()).on_hover_text(format!("{} – click to change", crate::layouts::display_name(layout)));
+    let resp = splice_ui::widgets::badge(ui, &layout.badge(), color).interact(Sense::click()).on_hover_text(format!("{}. Click to change.", crate::layouts::display_name(layout)));
     egui::Popup::menu(&resp).show(|ui| e.layout_menu(ui, Target::Track(id), Some(layout)));
 }
 

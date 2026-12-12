@@ -1,5 +1,5 @@
 //! Windows: .lnk shortcuts (via WScript.Shell), `.splice` association and
-//! the "Apps & features" uninstall entry – all per-user (HKCU).
+//! the "Apps & features" uninstall entry, all per-user (HKCU).
 
 use std::os::windows::process::CommandExt;
 use std::path::Path;

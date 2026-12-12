@@ -12,6 +12,7 @@ pub mod layout;
 pub mod layout_info;
 pub mod layout_matrix;
 pub mod media;
+pub mod package;
 pub mod pan;
 pub mod project;
 pub mod speaker;

@@ -64,7 +64,7 @@ impl Autopilot {
             (3, Stage::Welcome(w)) if self.waited(600) => {
                 w.new_project.open = false;
                 if let Some(d) = w.demo_dir.clone() {
-                    let tl = splice_core::Timeline::new("Summer Coast — Edit", splice_core::FrameRate::FPS_25, 1920, 1080, splice_core::ChannelLayout::Surround714);
+                    let tl = splice_core::Timeline::new("Summer Coast Edit", splice_core::FrameRate::FPS_25, 1920, 1080, splice_core::ChannelLayout::Surround714);
                     app.open_editor(ctx, splice_core::Project::new("Splice Demo", tl), Some(d));
                 }
                 self.next();
@@ -129,7 +129,26 @@ impl Autopilot {
                 self.shot(ctx, "08-speaker-layout.png");
                 self.next();
             }
-            (14, _) if self.waited(1500) => {
+            (14, Stage::Editor(e)) if self.waited(400) => {
+                e.designer = Default::default();
+                e.page = Page::Edit;
+                e.settings_open = true;
+                self.next();
+            }
+            (15, Stage::Editor(_)) if self.waited(1000) => {
+                self.shot(ctx, "09-settings.png");
+                self.next();
+            }
+            (16, Stage::Editor(e)) if self.waited(400) => {
+                e.settings_open = false;
+                e.page = Page::Media;
+                self.next();
+            }
+            (17, Stage::Editor(_)) if self.waited(1200) => {
+                self.shot(ctx, "10-media-page.png");
+                self.next();
+            }
+            (18, _) if self.waited(1500) => {
                 ctx.send_viewport_cmd(egui::ViewportCommand::Close);
                 return false;
             }

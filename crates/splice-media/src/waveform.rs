@@ -11,7 +11,7 @@ pub struct Waveform {
 }
 
 impl Waveform {
-    /// 200 buckets per second – detailed enough for frame-level zoom.
+    /// 200 buckets per second, detailed enough for frame-level zoom.
     pub fn from_audio(audio: &AudioBuffer) -> Self {
         let bucket = (SAMPLE_RATE / 200) as usize;
         let n = audio.frames().div_ceil(bucket);

@@ -7,9 +7,9 @@ pub const TOOLBAR_H: f32 = 32.0;
 pub const RULER_H: f32 = 30.0;
 pub const HEADER_W: f32 = 206.0;
 pub const SCROLLBAR_H: f32 = 10.0;
-pub const VIDEO_H: f32 = 54.0;
-pub const AUDIO_H: f32 = 46.0;
-pub const SURROUND_H: f32 = 66.0;
+pub const VIDEO_H: f32 = 60.0;
+pub const AUDIO_H: f32 = 60.0;
+pub const SURROUND_H: f32 = 72.0;
 const GROUP_GAP: f32 = 6.0;
 
 pub struct Geometry {

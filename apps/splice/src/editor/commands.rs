@@ -91,7 +91,7 @@ impl Editor {
     }
 
     /// Places media on the timeline. Video goes to `target` (or V1), audio to
-    /// a free track with a matching channel layout – created automatically
+    /// a free track with a matching channel layout, created automatically
     /// when none exists (so a 5.1 file gets a 5.1 track).
     pub fn insert_media(&mut self, media: MediaId, target: Option<TrackId>, frame: i64, range: Option<(i64, i64)>) {
         let Some(info) = self.project.media(media).cloned() else { return };
@@ -170,7 +170,15 @@ impl Editor {
                     .save_file()
             }
         };
-        let Some(path) = path else { return };
+        if let Some(path) = path {
+            self.write_project(path);
+        }
+    }
+
+    pub fn write_project(&mut self, path: std::path::PathBuf) {
+        if let Some(dir) = path.parent() {
+            let _ = std::fs::create_dir_all(dir);
+        }
         match self.project.save(&path) {
             Ok(()) => {
                 self.project.path = Some(path.clone());

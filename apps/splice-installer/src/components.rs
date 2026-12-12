@@ -6,15 +6,12 @@ use crate::payload::{Entry, Payload};
 pub enum Part {
     Editor,
     Ffmpeg,
-    Demo,
 }
 
 impl Part {
     pub fn of(e: &Entry) -> Part {
         if e.rel.starts_with("bin/") {
             Part::Ffmpeg
-        } else if e.rel.starts_with("demo-media/") {
-            Part::Demo
         } else {
             Part::Editor
         }
@@ -23,7 +20,6 @@ impl Part {
 
 pub struct Choices {
     pub ffmpeg: bool,
-    pub demo: bool,
     pub desktop_shortcut: bool,
     pub menu_entry: bool,
     pub associate: bool,
@@ -32,7 +28,7 @@ pub struct Choices {
 
 impl Default for Choices {
     fn default() -> Self {
-        Self { ffmpeg: true, demo: true, desktop_shortcut: true, menu_entry: true, associate: true, launch_after: true }
+        Self { ffmpeg: true, desktop_shortcut: true, menu_entry: true, associate: true, launch_after: true }
     }
 }
 
@@ -41,7 +37,6 @@ impl Choices {
         match Part::of(e) {
             Part::Editor => true,
             Part::Ffmpeg => self.ffmpeg,
-            Part::Demo => self.demo,
         }
     }
 

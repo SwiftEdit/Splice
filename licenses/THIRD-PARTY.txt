@@ -1,4 +1,4 @@
-Splice — third-party software
+Splice: third-party software
 =============================
 
 Splice is written in Rust. It links the following open-source crates

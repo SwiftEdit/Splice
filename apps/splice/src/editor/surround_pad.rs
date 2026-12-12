@@ -63,7 +63,7 @@ pub fn show(ui: &mut Ui, pan: &mut SurroundPan, src: ChannelLayout, dst: Channel
     p.circle_filled(puck, 8.0, theme::ACCENT);
     p.circle_stroke(puck, 8.0, Stroke::new(2.0, Color32::WHITE));
     if src.is_surround() {
-        p.text(rect.left_top() + Vec2::new(8.0, 8.0), Align2::LEFT_TOP, "Multichannel source – channels map 1:1, no panning", fonts::regular(10.0), theme::TEXT_FAINT);
+        p.text(rect.left_top() + Vec2::new(8.0, 8.0), Align2::LEFT_TOP, "Multichannel source: channels map 1:1, no panning", fonts::regular(10.0), theme::TEXT_FAINT);
         return false;
     }
     if let Some(pos) = resp.interact_pointer_pos().filter(|_| resp.dragged() || resp.clicked()) {

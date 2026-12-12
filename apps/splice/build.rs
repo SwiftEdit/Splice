@@ -9,7 +9,7 @@ fn main() {
     let mut res = winresource::WindowsResource::new();
     res.set_icon("../../assets/brand/splice.ico")
         .set("ProductName", "Splice")
-        .set("FileDescription", "Splice — Video Editor by SwiftEdit")
+        .set("FileDescription", "Splice Video Editor by SwiftEdit")
         .set("CompanyName", "SwiftEdit")
         .set("LegalCopyright", "© SwiftEdit");
     if let Err(e) = res.compile() {

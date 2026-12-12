@@ -14,17 +14,14 @@ pub fn show(app: &mut Installer, ui: &mut egui::Ui) {
     if count(Part::Ffmpeg) > 0 {
         contents.push("FFmpeg".into());
     }
-    if count(Part::Demo) > 0 {
-        contents.push(format!("{} demo clips", count(Part::Demo)));
-    }
     let existing = app.dir.join("uninstall.json").exists();
     let rows = [
         ("Version", brand::VERSION.to_string()),
         ("Publisher", brand::VENDOR.to_string()),
         ("Contents", contents.join(" · ")),
         ("Size", mb(p.size_of(|_| true))),
-        ("Installs for", "Current user only – no administrator rights needed".into()),
-        ("Existing install", if existing { "Found – it will be updated".into() } else { "None".into() }),
+        ("Installs for", "Current user only, no administrator rights needed".into()),
+        ("Existing install", if existing { "Found, it will be updated".into() } else { "None".into() }),
     ];
     egui::Frame::new().fill(theme::BG_HEADER).corner_radius(8).inner_margin(16).show(ui, |ui| {
         ui.set_width(ui.available_width());

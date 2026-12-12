@@ -1,13 +1,13 @@
 //! Splice playback engine.
 //!
-//! Design goals – playback must never stutter while you edit:
+//! Design goal: playback must never stutter while you edit.
 //!
 //! * **Immutable timeline snapshots.** The UI publishes a new `Arc<Timeline>`
 //!   after every edit (`ArcSwap`). Audio and decode threads pick it up on their
 //!   next block; nothing is locked, nothing is stopped.
 //! * **Source-keyed frame cache.** Decoded frames are cached by
 //!   `(media, source frame)`, not by timeline position. Cutting, trimming or
-//!   moving a clip therefore never invalidates the cache – the frames are still
+//!   moving a clip therefore never invalidates the cache: the frames are still
 //!   valid, only *which* ones are needed changes.
 //! * **Look-ahead prefetch.** Worker threads keep the next seconds after the
 //!   playhead decoded, with persistent sequential decoders per media file.

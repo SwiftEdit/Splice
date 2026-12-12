@@ -2,7 +2,7 @@
 name = "splice-installer"
 version.workspace = true
 edition.workspace = true
-description = "Splice Setup — custom installer for Splice by SwiftEdit"
+description = "Splice Setup, custom installer for Splice by SwiftEdit"
 
 [[bin]]
 name = "splice-setup"

@@ -77,7 +77,7 @@ jobs:
         run: |
           version=$(grep -m1 '^version' Cargo.toml | cut -d'"' -f2)
           title="Splice $version (latest build)"
-          notes="Windows installer built from \`${GITHUB_SHA::7}\` – $(git log -1 --format=%s)
+          notes="Windows installer built from \`${GITHUB_SHA::7}\`: $(git log -1 --format=%s)
           Built $(date -u '+%Y-%m-%d %H:%M UTC'). Download **Splice-Setup.exe** below and run it."
           # Move the "latest" tag to this commit (create it on the first run).
           gh api -X PATCH "repos/$GITHUB_REPOSITORY/git/refs/tags/latest" -f sha="$GITHUB_SHA" -F force=true > /dev/null 2>&1 \

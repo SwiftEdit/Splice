@@ -214,7 +214,7 @@ fn media_card(e: &mut Editor, ui: &mut Ui, m: &MediaInfo, size: Vec2) {
         ui.separator();
         if ui.button(format!("{}  Remove from Pool", icons::TRASH)).clicked() {
             if e.project.timeline.clips.iter().any(|c| c.media == id) {
-                e.toast("Clip is used in the timeline — remove it there first");
+                e.toast("Clip is used in the timeline. Remove it there first.");
             } else {
                 e.project.media.retain(|m| m.id != id);
                 e.engine.remove_media(id);

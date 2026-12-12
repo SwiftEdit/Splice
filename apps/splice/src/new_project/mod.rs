@@ -1,5 +1,5 @@
 //! "New Project" dialog: frame format (16:9, 9:16 …), resolution, frame
-//! rate, audio master bus and starting tracks – everything a project needs.
+//! rate, audio master bus and starting tracks: everything a project needs.
 
 mod formats;
 mod view;

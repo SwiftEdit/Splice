@@ -4,14 +4,13 @@ use egui::{Align2, CornerRadius, RichText, Sense, Stroke, StrokeKind, Vec2};
 use splice_ui::{fonts, icons, theme};
 
 pub fn show(app: &mut Installer, ui: &mut egui::Ui) {
-    super::title(ui, "Components", "The editor is always installed; the rest is optional.");
+    super::title(ui, "Components", "The editor is always installed. FFmpeg is optional.");
     let size = |part: Part| app.payload.as_ref().map(|p| p.size_of(|e| Part::of(e) == part)).unwrap_or(0);
-    let (editor, ffmpeg, demo) = (size(Part::Editor), size(Part::Ffmpeg), size(Part::Demo));
+    let (editor, ffmpeg) = (size(Part::Editor), size(Part::Ffmpeg));
     let has = |n: u64| n > 0;
     let c = &mut app.choices;
     row(ui, &mut true, false, icons::MOVIE, "Splice editor", "The application itself (required)", mb(editor));
-    row(ui, &mut c.ffmpeg, has(ffmpeg), icons::CPU, "FFmpeg media engine", "Needed to open and render media – skip only if FFmpeg is installed system-wide", if has(ffmpeg) { mb(ffmpeg) } else { "uses system FFmpeg".into() });
-    row(ui, &mut c.demo, has(demo), icons::SPARKLES, "Demo project media", "Clips for the “Splice Demo” project on the start screen", if has(demo) { mb(demo) } else { "not in package".into() });
+    row(ui, &mut c.ffmpeg, has(ffmpeg), icons::CPU, "FFmpeg media engine", "Needed to open and render media. Skip if FFmpeg is installed system-wide.", if has(ffmpeg) { mb(ffmpeg) } else { "uses system FFmpeg".into() });
     ui.add_space(10.0);
     ui.label(RichText::new("SHORTCUTS & INTEGRATION").font(fonts::semibold(10.5)).color(theme::TEXT_FAINT));
     ui.add_space(4.0);

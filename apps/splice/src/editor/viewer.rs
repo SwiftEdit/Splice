@@ -60,8 +60,10 @@ fn areas(r: Rect) -> Areas {
 fn paint_header(ui: &Ui, rect: Rect, title: &str, tc: &str, tc_color: Color32) {
     let p = ui.painter();
     p.rect_filled(rect, CornerRadius::ZERO, theme::BG_HEADER);
-    p.text(rect.left_center() + Vec2::new(10.0, 0.0), Align2::LEFT_CENTER, title, fonts::regular(12.0), theme::TEXT);
-    p.text(rect.right_center() - Vec2::new(10.0, 0.0), Align2::RIGHT_CENTER, tc, fonts::mono(13.0), tc_color);
+    let tcr = p.text(rect.right_center() - Vec2::new(10.0, 0.0), Align2::RIGHT_CENTER, tc, fonts::mono(13.0), tc_color);
+    // Room for the cache dot left of the timecode.
+    let room = tcr.left() - rect.left() - 36.0;
+    splice_ui::widgets::text_fit(p, rect.left_center() + Vec2::new(10.0, 0.0), Align2::LEFT_CENTER, title, fonts::regular(12.0), theme::TEXT, room);
 }
 
 fn canvas_for(image: Rect, w: f32, h: f32) -> Rect {
@@ -74,7 +76,7 @@ fn source_viewer(e: &mut Editor, ui: &mut Ui) {
     let a = areas(ui.max_rect());
     let rate = e.project.timeline.rate;
     let info = e.source.media.and_then(|m| e.project.media(m)).cloned();
-    let title = info.as_ref().map(|i| i.name.clone()).unwrap_or_else(|| "Source — no clip".into());
+    let title = info.as_ref().map(|i| i.name.clone()).unwrap_or_else(|| "Source".into());
     let tc = Timecode::format(e.source.frame, rate, 0);
     paint_header(ui, a.header, &title, &tc, theme::TEXT);
     ui.painter().rect_filled(a.image, CornerRadius::ZERO, theme::BG_DEEP);
@@ -143,7 +145,10 @@ fn source_viewer(e: &mut Editor, ui: &mut Ui) {
                     MediaKind::Image => format!("Still · {}", info.resolution_label()),
                     MediaKind::Audio => format!("Audio · {}", info.audio_layout().name()),
                 };
-                ui.label(egui::RichText::new(kind).font(fonts::regular(11.0)).color(theme::TEXT_FAINT));
+                // Only when it fits next to the buttons; never squeezed.
+                if ui.available_width() > 150.0 {
+                    ui.add(egui::Label::new(egui::RichText::new(kind).font(fonts::regular(11.0)).color(theme::TEXT_FAINT)).truncate());
+                }
             });
         });
     });
@@ -250,13 +255,52 @@ fn transform_overlay(e: &mut Editor, ui: &mut Ui, canvas: Rect) {
     }
     let bounds = Rect::from_points(&q).intersect(canvas);
     let resp = ui.interact(bounds, ui.scope_id().with("xform"), Sense::drag());
+    let key = ui.scope_id().with("xform-start");
+    if resp.drag_started() {
+        // Remember where the drag began so snapping works on the raw position.
+        ui.data_mut(|d| d.insert_temp(key, [clip.transform.x, clip.transform.y, 0.0, 0.0]));
+    }
     if resp.dragged() {
         let s = tl.width as f32 / canvas.width();
         let d = resp.drag_delta();
+        let mut st: [f32; 4] = ui.data(|m| m.get_temp(key)).unwrap_or([clip.transform.x, clip.transform.y, 0.0, 0.0]);
+        st[2] += d.x * s;
+        st[3] -= d.y * s;
+        ui.data_mut(|m| m.insert_temp(key, st));
+        let (mut x, mut y) = (st[0] + st[2], st[1] + st[3]);
+        let free = ui.input(|i| i.modifiers.alt);
+        let mut guides = (None, None);
+        if e.viewer_snap && !free {
+            let mut moved = clip.clone();
+            moved.transform.x = x;
+            moved.transform.y = y;
+            let (w, h) = (tl.width as f32, tl.height as f32);
+            let frame = Rect::from_min_size(egui::Pos2::ZERO, Vec2::new(w, h));
+            let b = Rect::from_points(&compositor::clip_quad(&moved, &info, w, h, frame));
+            let threshold = 8.0 * s;
+            if let Some((dx, at)) = snap_axis([b.left(), b.center().x, b.right()], [0.0, w / 2.0, w], threshold) {
+                x += dx;
+                guides.0 = Some(at);
+            }
+            if let Some((dy, at)) = snap_axis([b.top(), b.center().y, b.bottom()], [0.0, h / 2.0, h], threshold) {
+                y -= dy; // frame y points down, transform y points up
+                guides.1 = Some(at);
+            }
+        }
+        let guide = Stroke::new(1.0, theme::ACCENT_HOT);
+        let k = canvas.width() / tl.width as f32;
+        if let Some(gx) = guides.0 {
+            let sx = canvas.left() + gx * k;
+            p.line_segment([egui::pos2(sx, canvas.top()), egui::pos2(sx, canvas.bottom())], guide);
+        }
+        if let Some(gy) = guides.1 {
+            let sy = canvas.top() + gy * k;
+            p.line_segment([egui::pos2(canvas.left(), sy), egui::pos2(canvas.right(), sy)], guide);
+        }
         e.edit_live("Move Picture", |tl| {
             if let Some(c) = tl.clip_mut(id) {
-                c.transform.x += d.x * s;
-                c.transform.y -= d.y * s;
+                c.transform.x = x;
+                c.transform.y = y;
             }
         });
     }
@@ -290,4 +334,18 @@ fn scrub_bar(ui: &mut Ui, rect: Rect, frame: &mut i64, len: i64, marks: (Option<
 
 fn transport_placeholder(ui: &Ui, rect: Rect) {
     ui.painter().rect_filled(rect, CornerRadius::ZERO, theme::BG_PANEL);
+}
+
+/// Closest edge-to-line distance within `threshold`: (offset, line).
+fn snap_axis(edges: [f32; 3], lines: [f32; 3], threshold: f32) -> Option<(f32, f32)> {
+    let mut best: Option<(f32, f32)> = None;
+    for edge in edges {
+        for line in lines {
+            let d = line - edge;
+            if d.abs() <= threshold && best.is_none_or(|(b, _)| d.abs() < b.abs()) {
+                best = Some((d, line));
+            }
+        }
+    }
+    best
 }

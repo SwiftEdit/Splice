@@ -7,10 +7,15 @@ pub fn show(e: &mut Editor, ui: &mut Ui, rect: Rect) {
     ui.painter().rect_filled(rect, CornerRadius::ZERO, theme::BG_HEADER);
     ui.painter().line_segment([rect.left_bottom(), rect.right_bottom()], Stroke::new(1.0, theme::LINE));
     ui.scope_builder(egui::UiBuilder::new().max_rect(rect.shrink2(Vec2::new(10.0, 4.0))), |ui| {
+        // Narrow panels drop the title, then the zoom slider, so nothing overlaps.
+        let w = rect.width();
         ui.horizontal_centered(|ui| {
             ui.spacing_mut().item_spacing.x = 3.0;
-            ui.label(egui::RichText::new(format!("{}  {}", icons::TIMELINE, e.project.timeline.name)).font(fonts::semibold(12.0)));
-            ui.add_space(14.0);
+            if w > 740.0 {
+                let name = format!("{}  {}", icons::TIMELINE, e.project.timeline.name);
+                ui.add(egui::Label::new(egui::RichText::new(name).font(fonts::semibold(12.0))).truncate()).on_hover_text(&e.project.timeline.name);
+                ui.add_space(14.0);
+            }
             if icon_button(ui, icons::POINTER, "Selection mode (A)", e.tool == Tool::Select).clicked() {
                 e.tool = Tool::Select;
             }
@@ -46,16 +51,18 @@ pub fn show(e: &mut Editor, ui: &mut Ui, rect: Rect) {
                 if icon_button(ui, icons::ZOOM_IN, "Zoom in (Ctrl +)", false).clicked() {
                     e.tl_view.zoom_by(1.4);
                 }
-                let mut z = e.tl_view.ppf.ln();
-                ui.spacing_mut().slider_width = 90.0;
-                if ui.add(egui::Slider::new(&mut z, 0.02f32.ln()..=60f32.ln()).show_value(false)).changed() {
-                    e.tl_view.ppf = z.exp();
+                if w > 580.0 {
+                    let mut z = e.tl_view.ppf.ln();
+                    ui.spacing_mut().slider_width = 90.0;
+                    if ui.add(egui::Slider::new(&mut z, 0.02f32.ln()..=60f32.ln()).show_value(false)).changed() {
+                        e.tl_view.ppf = z.exp();
+                    }
                 }
                 if icon_button(ui, icons::ZOOM_OUT, "Zoom out (Ctrl −)", false).clicked() {
                     e.tl_view.zoom_by(1.0 / 1.4);
                 }
                 ui.separator();
-                super::headers::add_track_button(e, ui, false);
+                super::headers::add_track_button(e, ui, false, w < 660.0);
             });
         });
     });

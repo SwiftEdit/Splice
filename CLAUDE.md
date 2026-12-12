@@ -20,7 +20,7 @@ docs/screenshots/      screenshots for the README
 - No interruptions during playback: never block the UI or audio thread, never
   invalidate the frame cache because of an edit (keys are source positions).
 - Keep modules small and focused (one topic per file, ~150 lines as a guideline).
-- UI texts in English, short and meaningful — no marketing phrases, no
+- UI texts in English, short and meaningful, no marketing phrases, no
   features that don't exist.
 - Logo: flat colors, no gradients (`assets/brand/splice-logo.svg`); after
   changes run `cargo run -p splice-ui --example export_icons -- assets/brand`.

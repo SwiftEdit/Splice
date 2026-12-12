@@ -1,4 +1,4 @@
-//! Splice Setup — custom installer for Splice by SwiftEdit.
+//! Splice Setup: custom installer for Splice by SwiftEdit.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod app;

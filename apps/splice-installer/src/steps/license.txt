@@ -1,4 +1,4 @@
-SPLICE — SOFTWARE LICENSE
+SPLICE SOFTWARE LICENSE
 Copyright © 2026 SwiftEdit. All rights reserved.
 
 1. Grant. SwiftEdit grants you a personal, non-exclusive license to install and use Splice on computers you own or control.
@@ -12,9 +12,9 @@ Copyright © 2026 SwiftEdit. All rights reserved.
 THIRD-PARTY COMPONENTS
 Splice is written in Rust and includes open-source software, each under its own license (full texts are installed in the "licenses" folder):
 
-• egui / eframe — MIT or Apache-2.0
-• cpal (audio output) — Apache-2.0
-• resvg — MIT or Apache-2.0
-• FFmpeg (media engine, separate program, dynamically used) — LGPL-2.1+
-• Instrument Sans, Red Hat Mono (fonts) — SIL Open Font License 1.1
-• Tabler Icons — MIT
+• egui / eframe: MIT or Apache-2.0
+• cpal (audio output): Apache-2.0
+• resvg: MIT or Apache-2.0
+• FFmpeg (media engine, separate program, dynamically used): LGPL-2.1+
+• Instrument Sans, Red Hat Mono (fonts): SIL Open Font License 1.1
+• Tabler Icons: MIT

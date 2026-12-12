@@ -2,7 +2,7 @@
 //! title bar (drag, minimise, close) and the Back / Next button bar.
 
 use crate::app::{Installer, Step, STEPS};
-use egui::{Align2, Color32, CornerRadius, Pos2, Rect, RichText, Sense, Stroke, Vec2};
+use egui::{Align2, Color32, CornerRadius, Pos2, Rect, RichText, Stroke, Vec2};
 use splice_ui::{brand, fonts, icons, theme};
 
 pub fn show(app: &mut Installer, ui: &mut egui::Ui) {
@@ -55,23 +55,9 @@ fn sidebar(app: &Installer, ui: &mut egui::Ui, r: Rect) {
 }
 
 fn title_bar(ui: &mut egui::Ui, r: Rect) {
-    let drag = ui.interact(r, egui::Id::unique("title-drag"), Sense::click_and_drag());
-    if drag.drag_started() {
-        ui.ctx().send_viewport_cmd(egui::ViewportCommand::StartDrag);
-    }
+    splice_ui::window::drag_area(ui, r, false);
     ui.painter().text(r.left_center() + Vec2::new(40.0, 4.0), Align2::LEFT_CENTER, "Splice Setup", fonts::regular(12.0), theme::TEXT_FAINT);
-    let close = Rect::from_min_size(r.right_top() - Vec2::new(46.0, 0.0), Vec2::new(46.0, 34.0));
-    let min = close.translate(Vec2::new(-46.0, 0.0));
-    for (rect, glyph, cmd, hot) in [(min, icons::MINUS, egui::ViewportCommand::Minimized(true), theme::BG_HOVER), (close, icons::CLOSE, egui::ViewportCommand::Close, theme::MUTE)] {
-        let resp = ui.interact(rect, egui::Id::unique(("chrome", glyph)), Sense::click());
-        if resp.hovered() {
-            ui.painter().rect_filled(rect, CornerRadius::ZERO, hot);
-        }
-        ui.painter().text(rect.center(), Align2::CENTER_CENTER, glyph, fonts::regular(15.0), theme::TEXT_DIM);
-        if resp.clicked() {
-            ui.ctx().send_viewport_cmd(cmd);
-        }
-    }
+    splice_ui::window::buttons(ui, r.with_max_y(r.top() + 34.0), false);
 }
 
 fn buttons(app: &mut Installer, ui: &mut egui::Ui) {

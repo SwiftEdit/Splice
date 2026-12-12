@@ -28,12 +28,12 @@ impl SpliceApp {
 
     pub fn goto_welcome(&mut self, ctx: &egui::Context) {
         let info = vec![
-            ("Media engine".to_string(), self.boot.ffmpeg.clone().map(|v| format!("FFmpeg {v}")).unwrap_or("not found".into())),
+            ("Media engine".to_string(), self.boot.ffmpeg.as_deref().map(ffmpeg_label).unwrap_or("FFmpeg not found".into())),
             ("Audio".to_string(), self.boot.audio_device.clone().map(|d| shorten(&d, 22)).unwrap_or("no device".into())),
             ("Version".to_string(), splice_ui::brand::VERSION.to_string()),
         ];
         self.stage = Stage::Welcome(Welcome::new(demo_dir(), info));
-        resize_window(ctx, crate::welcome::SIZE.into(), true);
+        resize_window(ctx, crate::welcome::SIZE.into(), false);
     }
 
     pub fn open_editor(&mut self, ctx: &egui::Context, project: Project, demo: Option<PathBuf>) {
@@ -69,7 +69,7 @@ impl SpliceApp {
                 }
             }
             WelcomeAction::Demo(dir) => {
-                let tl = Timeline::new("Summer Coast — Edit", splice_core::FrameRate::FPS_25, 1920, 1080, splice_core::ChannelLayout::Surround714);
+                let tl = Timeline::new("Summer Coast Edit", splice_core::FrameRate::FPS_25, 1920, 1080, splice_core::ChannelLayout::Surround714);
                 self.open_editor(ctx, Project::new("Splice Demo", tl), Some(dir));
             }
         }
@@ -112,6 +112,10 @@ impl eframe::App for SpliceApp {
             }
             Stage::Editor(e) => {
                 e.ui(ui);
+                if e.viewer_snap != self.settings.viewer_snap {
+                    self.settings.viewer_snap = e.viewer_snap;
+                    self.settings.save();
+                }
                 match e.take_request() {
                     Some(EditorRequest::CloseProject) => {
                         let c = ctx.clone();
@@ -134,13 +138,27 @@ impl eframe::App for SpliceApp {
     }
 }
 
-pub fn resize_window(ctx: &egui::Context, size: Vec2, decorated: bool) {
-    ctx.send_viewport_cmd(ViewportCommand::Decorations(decorated));
-    ctx.send_viewport_cmd(ViewportCommand::Resizable(true));
+/// Borderless window of `size`, centred. `resizable` also allows maximising
+/// (the start window is fixed, the editor is not).
+pub fn resize_window(ctx: &egui::Context, size: Vec2, resizable: bool) {
+    ctx.send_viewport_cmd(ViewportCommand::Decorations(false));
+    if !resizable {
+        ctx.send_viewport_cmd(ViewportCommand::Maximized(false));
+    }
+    ctx.send_viewport_cmd(ViewportCommand::Resizable(resizable));
+    ctx.send_viewport_cmd(ViewportCommand::EnableButtons { close: true, minimized: true, maximize: resizable });
+    let monitor = ctx.input(|i| i.viewport().monitor_size);
+    let fits = monitor.is_none_or(|m| size.x <= m.x * 0.95 && size.y <= m.y * 0.92);
+    let min = if resizable { Vec2::new(1000.0, 620.0).min(monitor.unwrap_or(Vec2::INFINITY) * 0.8) } else { size };
+    ctx.send_viewport_cmd(ViewportCommand::MinInnerSize(min));
+    let size = monitor.map(|m| size.min(m * 0.92)).unwrap_or(size);
     ctx.send_viewport_cmd(ViewportCommand::InnerSize(size));
-    if let Some(monitor) = ctx.input(|i| i.viewport().monitor_size) {
+    if let Some(monitor) = monitor {
         let pos = ((monitor - size) * 0.5).max(Vec2::ZERO);
         ctx.send_viewport_cmd(ViewportCommand::OuterPosition(pos.to_pos2()));
+    }
+    if resizable && !fits {
+        ctx.send_viewport_cmd(ViewportCommand::Maximized(true));
     }
 }
 
@@ -150,15 +168,10 @@ fn window_size_override() -> Option<Vec2> {
     Some(Vec2::new(w.parse().ok()?, h.parse().ok()?))
 }
 
-/// Demo media shipped by the installer (`demo-media/` next to the binary) or
-/// pointed to by `SPLICE_DEMO_MEDIA`.
+/// Sample media for the "Splice Demo" project (development and screenshots
+/// only, see `scripts/make-demo-media.sh`).
 fn demo_dir() -> Option<PathBuf> {
-    if let Some(d) = std::env::var_os("SPLICE_DEMO_MEDIA") {
-        return Some(PathBuf::from(d));
-    }
-    let exe = std::env::current_exe().ok()?;
-    let d = exe.parent()?.join("demo-media");
-    d.is_dir().then_some(d)
+    std::env::var_os("SPLICE_DEMO_MEDIA").map(PathBuf::from).filter(|d| d.is_dir())
 }
 
 fn shorten(s: &str, n: usize) -> String {
@@ -166,5 +179,16 @@ fn shorten(s: &str, n: usize) -> String {
         s.to_string()
     } else {
         format!("{}…", s.chars().take(n - 1).collect::<String>())
+    }
+}
+
+/// "n9.1-34-g0cad0744d7-20261212" -> "FFmpeg 9.1"; git builds -> "FFmpeg (dev)".
+fn ffmpeg_label(v: &str) -> String {
+    let v = v.trim_start_matches('n');
+    let release = v.split(['-', '+', '~']).next().unwrap_or("");
+    if !release.is_empty() && release.chars().next().is_some_and(|c| c.is_ascii_digit()) {
+        format!("FFmpeg {release}")
+    } else {
+        "FFmpeg (dev build)".into()
     }
 }

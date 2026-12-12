@@ -200,7 +200,7 @@ impl Engine {
         self.shared.playhead(&self.shared.timeline.load())
     }
 
-    /// Exact playhead in (fractional) timeline frames – for smooth fades.
+    /// Exact playhead in (fractional) timeline frames, for smooth fades.
     pub fn playhead_f64(&self) -> f64 {
         let tl = self.shared.timeline.load();
         self.shared.clock.position() * tl.rate.as_f64() / SAMPLE_RATE as f64

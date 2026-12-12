@@ -64,7 +64,7 @@ impl MediaInfo {
         if self.has_video() {
             format!("{}×{}", self.width, self.height)
         } else {
-            "—".into()
+            "none".into()
         }
     }
 }

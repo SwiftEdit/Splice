@@ -5,7 +5,6 @@
 # Options (environment variables):
 #   FFMPEG_BIN_DIR=<dir>   bundle ffmpeg + ffprobe from this folder (recommended
 #                          on Windows: a "shared" LGPL build's bin folder)
-#   WITH_DEMO=1            generate and bundle the demo media
 set -euo pipefail
 cd "$(dirname "$0")/.."
 VERSION=$(grep -m1 '^version' Cargo.toml | cut -d'"' -f2)
@@ -29,9 +28,6 @@ if [[ -n "${FFMPEG_BIN_DIR:-}" ]]; then
   # shared builds ship their libraries next to the executables
   cp "$FFMPEG_BIN_DIR"/*.dll "$STAGE/bin/" 2>/dev/null || true
   cp "$FFMPEG_BIN_DIR"/../LICENSE-FFmpeg.txt "$STAGE/licenses/" 2>/dev/null || true
-fi
-if [[ "${WITH_DEMO:-0}" == "1" ]]; then
-  scripts/make-demo-media.sh "$STAGE/demo-media"
 fi
 
 OUT="dist/Splice-Setup-$VERSION-$OS$EXT"

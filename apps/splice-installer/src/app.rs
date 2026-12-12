@@ -44,7 +44,6 @@ impl Installer {
         let mut choices = Choices::default();
         if let Some(p) = &payload {
             choices.ffmpeg = p.has("bin/");
-            choices.demo = p.has("demo-media/");
         }
         Self { step: Step::Welcome, accepted: false, dir, choices, payload, job: None, autopilot: crate::autopilot::Autopilot::from_env() }
     }

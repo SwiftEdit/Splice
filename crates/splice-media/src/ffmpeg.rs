@@ -3,7 +3,7 @@ use std::path::PathBuf;
 use std::process::{Command, Stdio};
 use std::sync::OnceLock;
 
-/// Finds a tool: first next to the executable (`bin/` – that is where the
+/// Finds a tool: first next to the executable (`bin/`, that is where the
 /// installer puts the bundled FFmpeg), then on `PATH`.
 fn locate(tool: &str) -> Option<PathBuf> {
     let exe = if cfg!(windows) { format!("{tool}.exe") } else { tool.to_string() };

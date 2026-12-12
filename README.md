@@ -4,34 +4,41 @@
 
 # Splice
 
-**Video editor by SwiftEdit — written entirely in Rust**
+**Video editor by SwiftEdit, written entirely in Rust**
 
 </div>
 
-**[⬇ Download for Windows (Splice-Setup.exe)](https://github.com/SwiftEdit/swiftedit-video/releases/latest/download/Splice-Setup.exe)** — built automatically from `main`.
+**[⬇ Download for Windows (Splice-Setup.exe)](https://github.com/SwiftEdit/swiftedit-video/releases/latest/download/Splice-Setup.exe)**, built automatically from `main`.
 
 ![Splice editor](docs/screenshots/04-editor.png)
 
 ## Features
 
-- **Playback without interruptions while editing** — the timeline is an
+- **Playback without interruptions while editing:** the timeline is an
   immutable snapshot (`Arc<Timeline>` + `ArcSwap`); frames are cached by
   *(media, source frame)*, so cutting, moving or trimming never empties the
   cache. Decoder threads prepare the frames ahead of the playhead, the audio
   clock drives the picture, and the viewer never waits for a frame.
-- **Layout inspired by professional editors** — Media Pool, source and
+- **Layout inspired by professional editors:** Media Pool, source and
   program viewer, Inspector, Effects Library, multi-track timeline, mixer,
   pages *Media · Edit · Audio · Deliver*.
-- **Surround & immersive audio** — Mono, Stereo, 2.1, LCR, Quad, 5.0, 5.1,
+- **Surround & immersive audio:** Mono, Stereo, 2.1, LCR, Quad, 5.0, 5.1,
   6.1, 7.1, 5.1.2, 5.1.4, 7.1.2, 7.1.4, 9.1.6 and **your own speaker layouts**:
   ear level, height speakers (top) and up to two subwoofers, saved as your own
   presets. 3D panner with height and LFE send, per-channel meters, multichannel
-  files automatically get a matching track.
-- **New project dialog** — format (16:9, 9:16, 1:1, 4:5, 4:3, 17:9, 21:9),
-  resolution up to 8K or custom, 23.976–120 fps, master bus, starting tracks.
-- **Render** — H.264, H.265, ProRes 422, YouTube; immersive layouts are
+  files automatically get a matching track. Fader and panner moves are
+  smoothed, so dragging them during playback does not click.
+- **Viewer snapping:** pictures snap to the centre lines and frame edges
+  while you move them (File > Settings, hold Alt to move freely).
+- **Save Project with Media:** copies every video and audio file into the
+  project folder, so the whole project opens on another computer.
+- **New project dialog:** format (16:9, 9:16, 1:1, 4:5, 4:3, 17:9, 21:9),
+  resolution up to 8K or custom, 23.976 to 120 fps, master bus, starting tracks.
+- **Render:** H.264, H.265, ProRes 422, YouTube; immersive layouts are
   rendered as multichannel PCM in MOV (e.g. 12 channels for 7.1.4).
-- **Custom start screen and installer** — splash screen, project overview and
+- **Own window design:** borderless windows with Splice's own title bar
+  (File and Edit menus in the editor), fixed-size start window.
+- **Custom start screen and installer:** splash screen, project overview and
   a single-file setup with its own window design, components, shortcuts,
   `.splice` file association and an uninstaller.
 
@@ -42,13 +49,14 @@
 | ![Splash](docs/screenshots/01-splash.png) | ![Start](docs/screenshots/02-start.png) |
 | ![New project](docs/screenshots/03-new-project.png) | ![Surround panner](docs/screenshots/05-surround-panner.png) |
 | ![Audio](docs/screenshots/06-audio-page.png) | ![Speaker layout](docs/screenshots/08-speaker-layout.png) |
-| ![Deliver](docs/screenshots/07-deliver.png) | ![Setup](docs/screenshots/setup-1-welcome.png) |
+| ![Deliver](docs/screenshots/07-deliver.png) | ![Media page](docs/screenshots/10-media-page.png) |
+| ![Settings](docs/screenshots/09-settings.png) | ![Setup](docs/screenshots/setup-1-welcome.png) |
 
 More in [`docs/screenshots`](docs/screenshots).
 
 ## Build
 
-Requirements: a current stable Rust and FFmpeg (`ffmpeg` + `ffprobe`) — either
+Requirements: a current stable Rust and FFmpeg (`ffmpeg` + `ffprobe`), either
 on the `PATH`, next to `splice(.exe)` or in its `bin/` folder.
 
 ```bash
@@ -69,7 +77,7 @@ FFMPEG_BIN_DIR=/path/to/ffmpeg/bin WITH_DEMO=1 scripts/package.sh
 ```
 
 This produces `dist/Splice-Setup-<version>-<os>[.exe]`: the setup program with
-the payload (Splice, licenses, optional FFmpeg and demo media) appended to it.
+the payload (Splice, licenses, optional FFmpeg) appended to it.
 On Windows, run the script in Git Bash and pass the `bin` folder of an LGPL
 "shared" FFmpeg build. The Windows executables embed the icon from
 `assets/brand/splice.ico`.

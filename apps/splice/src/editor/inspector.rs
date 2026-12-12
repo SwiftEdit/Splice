@@ -3,20 +3,44 @@
 use super::{surround_pad, Editor, InspectorTab};
 use egui::{Align2, CornerRadius, Rect, Slider, Ui, Vec2};
 use splice_core::{ChannelLayout, Timecode, TrackKind};
-use splice_ui::widgets::{prop_row, section_header};
+use splice_ui::widgets::{prop_row, section_header, text_fit};
 use splice_ui::{fonts, icons, theme};
 
-pub fn show(e: &mut Editor, ui: &mut Ui) {
+/// Panel header with title on the left and the subject on the right; returns
+/// the body rect below it.
+fn header(ui: &mut Ui, title: &str, subject: &str) -> Rect {
     // egui panels remember the size their content used: claim the whole panel.
     ui.expand_to_include_rect(ui.max_rect());
     let full = ui.max_rect();
     let header = Rect::from_min_size(full.min, Vec2::new(full.width(), 30.0));
-    ui.painter().rect_filled(header, CornerRadius::ZERO, theme::BG_HEADER);
+    let p = ui.painter();
+    p.rect_filled(header, CornerRadius::ZERO, theme::BG_HEADER);
+    let left = p.text(header.left_center() + Vec2::new(10.0, 0.0), Align2::LEFT_CENTER, format!("{}  {title}", icons::ADJUST), fonts::semibold(12.0), theme::TEXT);
+    let room = header.right() - left.right() - 26.0;
+    text_fit(p, header.right_center() - Vec2::new(10.0, 0.0), Align2::RIGHT_CENTER, subject, fonts::regular(11.0), theme::TEXT_DIM, room);
+    Rect::from_min_max(header.left_bottom() + Vec2::new(0.0, 1.0), full.max)
+}
+
+/// Media page: file details of the clip shown in the viewer.
+pub fn show_media(e: &mut Editor, ui: &mut Ui) {
+    let media = e.source.media.or_else(|| e.selection.first().and_then(|id| e.project.timeline.clip(*id)).map(|c| c.media));
+    let name = media.and_then(|m| e.project.media(m)).map(|m| m.name.clone()).unwrap_or_default();
+    let body = header(ui, "File Info", &name);
+    ui.scope_builder(egui::UiBuilder::new().max_rect(body), |ui| match media {
+        Some(m) => {
+            egui::ScrollArea::vertical().auto_shrink(false).show(ui, |ui| file_tab(e, ui, m));
+        }
+        None => {
+            ui.add_space(20.0);
+            ui.vertical_centered(|ui| ui.label(egui::RichText::new("Select a clip in the media pool").color(theme::TEXT_FAINT)));
+        }
+    });
+}
+
+pub fn show(e: &mut Editor, ui: &mut Ui) {
     let clip = e.selection.first().and_then(|id| e.project.timeline.clip(*id)).cloned();
     let title = clip.as_ref().map(|c| c.name.clone()).unwrap_or_else(|| e.project.timeline.name.clone());
-    ui.painter().text(header.left_center() + Vec2::new(10.0, 0.0), Align2::LEFT_CENTER, format!("{}  Inspector", icons::ADJUST), fonts::semibold(12.0), theme::TEXT);
-    ui.painter().text(header.right_center() - Vec2::new(10.0, 0.0), Align2::RIGHT_CENTER, super::media_pool::elide(&title, 28), fonts::regular(11.0), theme::TEXT_DIM);
-    let body = Rect::from_min_max(header.left_bottom() + Vec2::new(0.0, 1.0), full.max);
+    let body = header(ui, "Inspector", &title);
     ui.scope_builder(egui::UiBuilder::new().max_rect(body), |ui| {
         let Some(clip) = clip else {
             egui::ScrollArea::vertical().auto_shrink(false).show(ui, |ui| timeline_settings(e, ui));
@@ -180,15 +204,15 @@ fn file_tab(e: &mut Editor, ui: &mut Ui, media: splice_core::MediaId) {
     let Some(m) = e.project.media(media).cloned() else { return };
     section(ui, "File", true, |ui| {
         let row = |ui: &mut Ui, k: &str, v: String| prop_row(ui, k, |ui| {
-            ui.label(egui::RichText::new(v).color(theme::TEXT));
+            ui.add(egui::Label::new(egui::RichText::new(&v).color(theme::TEXT)).truncate()).on_hover_text(v);
         });
         row(ui, "Name", m.name.clone());
-        row(ui, "Location", super::media_pool::elide(&m.path.parent().map(|p| p.display().to_string()).unwrap_or_default(), 34));
+        row(ui, "Location", m.path.parent().map(|p| p.display().to_string()).unwrap_or_default());
         row(ui, "Duration", Timecode::duration(m.duration));
         row(ui, "Size", format!("{:.1} MB", m.file_size as f64 / 1_048_576.0));
         if m.has_video() {
             row(ui, "Resolution", m.resolution_label());
-            row(ui, "Frame rate", m.fps.map(|f| format!("{} fps", f.label())).unwrap_or("—".into()));
+            row(ui, "Frame rate", m.fps.map(|f| format!("{} fps", f.label())).unwrap_or("unknown".into()));
             row(ui, "Video codec", m.video_codec.clone());
         }
         if m.has_audio() {

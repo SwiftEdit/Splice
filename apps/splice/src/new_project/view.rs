@@ -1,6 +1,6 @@
 //! Drawing of the "New Project" dialog.
 
-use super::formats::{ratio_label, ASPECTS, RATES};
+use super::formats::{ASPECTS, RATES};
 use super::{NewProjectDialog, NewProjectSpec};
 use crate::layouts::{self, Pick, Target};
 use egui::{Align2, Color32, CornerRadius, RichText, Sense, Stroke, StrokeKind, Ui, Vec2};
@@ -30,9 +30,7 @@ impl NewProjectDialog {
             self.format_section(ui);
             self.rate_section(ui);
             self.audio_section(ui);
-            ui.add_space(14.0);
-            summary(ui, &self.spec());
-            ui.add_space(14.0);
+            ui.add_space(18.0);
             ui.horizontal(|ui| {
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     let create = egui::Button::new(RichText::new(format!("{}  Create Project", icons::PLUS)).font(fonts::semibold(13.5)).color(Color32::BLACK))
@@ -127,9 +125,6 @@ impl NewProjectDialog {
                 }
             });
             ui.end_row();
-            ui.label(RichText::new("Sample rate").color(theme::TEXT_DIM));
-            ui.label(RichText::new("48 kHz · 32-bit float mix").color(theme::TEXT));
-            ui.end_row();
         });
     }
 }
@@ -160,25 +155,4 @@ fn aspect_tile(ui: &mut Ui, label: &str, ratio: f32, on: bool) -> egui::Response
     p.rect_stroke(shape, CornerRadius::same(2), Stroke::new(1.5, if on { theme::ACCENT } else { theme::TEXT_DIM }), StrokeKind::Inside);
     p.text(rect.center_bottom() - Vec2::new(0.0, 13.0), Align2::CENTER_CENTER, label, fonts::semibold(12.0), if on { theme::TEXT } else { theme::TEXT_DIM });
     resp
-}
-
-/// One-line text summary of the project that will be created.
-fn summary(ui: &mut Ui, s: &NewProjectSpec) {
-    let audio = if s.audio_tracks == 0 { String::new() } else { format!(" ({})", s.audio_layout.badge()) };
-    let text = format!(
-        "{} × {}  ·  {}  ·  {} fps  ·  {} master ({} ch)  ·  48 kHz  ·  {} video / {} audio tracks{}",
-        s.width,
-        s.height,
-        ratio_label(s.width, s.height),
-        s.rate.label(),
-        layouts::display_name(s.master),
-        s.master.channels(),
-        s.video_tracks,
-        s.audio_tracks,
-        audio
-    );
-    egui::Frame::new().fill(theme::BG_DEEP).corner_radius(6).inner_margin(10).show(ui, |ui| {
-        ui.set_width(ui.available_width());
-        ui.label(RichText::new(text).font(fonts::mono(11.0)).color(theme::TEXT_DIM));
-    });
 }

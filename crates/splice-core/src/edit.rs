@@ -1,5 +1,5 @@
 //! Editing operations. All edits are "overwrite" style: whatever is underneath
-//! the edited region gets trimmed, split or removed – exactly like a NLE.
+//! the edited region gets trimmed, split or removed, exactly like a NLE.
 
 use crate::ids::next_id;
 use crate::{ChannelLayout, Clip, ClipId, Timeline, Track, TrackId, TrackKind};

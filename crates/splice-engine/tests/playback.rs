@@ -36,7 +36,7 @@ fn edits_during_playback_keep_cache_and_clock() {
     let dir = std::env::temp_dir().join("splice-engine-test");
     std::fs::create_dir_all(&dir).unwrap();
     let Some(a) = make_clip(&dir, "a.mp4", "testsrc2=s=640x360:r=25") else {
-        eprintln!("ffmpeg not available – skipping");
+        eprintln!("ffmpeg not available, skipping");
         return;
     };
     let b = make_clip(&dir, "b.mp4", "smptehdbars=s=640x360:r=25").unwrap();

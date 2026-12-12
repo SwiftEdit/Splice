@@ -98,8 +98,24 @@ pub fn paint_meter(p: &egui::Painter, rect: egui::Rect, level: f32) {
 /// Label + value row used throughout the inspector.
 pub fn prop_row(ui: &mut Ui, label: &str, add: impl FnOnce(&mut Ui)) {
     ui.horizontal(|ui| {
-        let (rect, _) = ui.allocate_exact_size(Vec2::new(96.0, 20.0), Sense::hover());
-        ui.painter().text(rect.left_center() + egui::vec2(12.0, 0.0), Align2::LEFT_CENTER, label, fonts::regular(11.5), theme::TEXT_DIM);
+        let (rect, _) = ui.allocate_exact_size(Vec2::new(104.0, 20.0), Sense::hover());
+        text_fit(ui.painter(), rect.left_center() + egui::vec2(12.0, 0.0), Align2::LEFT_CENTER, label, fonts::regular(11.5), theme::TEXT_DIM, rect.width() - 18.0);
         add(ui);
     });
+}
+
+/// Paints `text` on one line, cut with "…" so it never exceeds `max_width`.
+/// Returns the painted rect.
+pub fn text_fit(p: &egui::Painter, pos: egui::Pos2, align: Align2, text: impl ToString, font: egui::FontId, color: Color32, max_width: f32) -> egui::Rect {
+    let galley = fit_galley(p, text.to_string(), font, color, max_width);
+    let rect = align.anchor_size(pos, galley.size());
+    p.galley(rect.min, galley, color);
+    rect
+}
+
+/// One-line galley elided to `max_width`.
+pub fn fit_galley(p: &egui::Painter, text: String, font: egui::FontId, color: Color32, max_width: f32) -> std::sync::Arc<egui::Galley> {
+    let mut job = egui::text::LayoutJob::simple_singleline(text, font, color);
+    job.wrap = egui::text::TextWrapping { max_width: max_width.max(1.0), max_rows: 1, break_anywhere: true, overflow_character: Some('…') };
+    p.layout_job(job)
 }
