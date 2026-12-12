@@ -8,6 +8,8 @@
 
 </div>
 
+**[⬇ Download for Windows (Splice-Setup.exe)](https://github.com/SwiftEdit/swiftedit-video/releases/latest/download/Splice-Setup.exe)** — built automatically from `main`.
+
 ![Splice editor](docs/screenshots/04-editor.png)
 
 ## Features

@@ -1,0 +1,90 @@
+# Builds the Windows installer (Splice-Setup.exe) from main and publishes it
+# as the single rolling release "latest". No workflow artifacts are stored:
+# the previous setup file in the release is simply replaced.
+name: Windows installer
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: windows-installer
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      CARGO_TERM_COLOR: always
+      CARGO_INCREMENTAL: "0"
+      # Faster CI builds: skip LTO, keep parallel codegen.
+      CARGO_PROFILE_RELEASE_LTO: "false"
+      CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
+    steps:
+      - uses: actions/checkout@v4
+
+      # Compiled dependencies are cached, so later runs only rebuild Splice itself.
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: windows-release
+          cache-on-failure: true
+
+      - name: Pick FFmpeg build (LGPL, shared)
+        id: ff
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          name=$(gh release view latest -R BtbN/FFmpeg-Builds --json assets --jq '.assets[].name' \
+            | grep -E '^ffmpeg-n[0-9.]+-latest-win64-lgpl-shared-[0-9.]+\.zip$' | sort -V | tail -1 || true)
+          echo "name=${name:-ffmpeg-master-latest-win64-lgpl-shared.zip}" >> "$GITHUB_OUTPUT"
+
+      - name: Cache FFmpeg
+        id: ffcache
+        uses: actions/cache@v4
+        with:
+          path: ffmpeg
+          key: ${{ steps.ff.outputs.name }}
+
+      - name: Download FFmpeg
+        if: steps.ffcache.outputs.cache-hit != 'true'
+        shell: bash
+        run: |
+          curl -sSfL -o ff.zip "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/${{ steps.ff.outputs.name }}"
+          7z x ff.zip -offtmp > /dev/null
+          mkdir -p ffmpeg
+          mv fftmp/*/bin ffmpeg/bin
+          cp fftmp/*/LICENSE.txt ffmpeg/LICENSE-FFmpeg.txt 2>/dev/null || true
+
+      - name: Build installer
+        shell: bash
+        env:
+          FFMPEG_BIN_DIR: ffmpeg/bin
+        run: |
+          scripts/package.sh
+          mv dist/Splice-Setup-*-windows.exe dist/Splice-Setup.exe
+          ls -l dist
+
+      - name: Publish release "latest"
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(grep -m1 '^version' Cargo.toml | cut -d'"' -f2)
+          title="Splice $version (latest build)"
+          notes="Windows installer built from \`${GITHUB_SHA::7}\` – $(git log -1 --format=%s)
+          Built $(date -u '+%Y-%m-%d %H:%M UTC'). Download **Splice-Setup.exe** below and run it."
+          # Move the "latest" tag to this commit (create it on the first run).
+          gh api -X PATCH "repos/$GITHUB_REPOSITORY/git/refs/tags/latest" -f sha="$GITHUB_SHA" -F force=true > /dev/null 2>&1 \
+            || gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref=refs/tags/latest -f sha="$GITHUB_SHA" > /dev/null
+          if gh release view latest > /dev/null 2>&1; then
+            gh release edit latest --title "$title" --notes "$notes" --latest
+          else
+            gh release create latest --title "$title" --notes "$notes" --latest
+          fi
+          gh release upload latest dist/Splice-Setup.exe --clobber

@@ -28,6 +28,7 @@ if [[ -n "${FFMPEG_BIN_DIR:-}" ]]; then
   cp "$FFMPEG_BIN_DIR"/ffmpeg"$EXT" "$FFMPEG_BIN_DIR"/ffprobe"$EXT" "$STAGE/bin/"
   # shared builds ship their libraries next to the executables
   cp "$FFMPEG_BIN_DIR"/*.dll "$STAGE/bin/" 2>/dev/null || true
+  cp "$FFMPEG_BIN_DIR"/../LICENSE-FFmpeg.txt "$STAGE/licenses/" 2>/dev/null || true
 fi
 if [[ "${WITH_DEMO:-0}" == "1" ]]; then
   scripts/make-demo-media.sh "$STAGE/demo-media"

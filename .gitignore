@@ -5,6 +5,9 @@
 # Generated demo media (scripts/make-demo-media.sh)
 /demo-media/
 
+# FFmpeg downloaded by CI
+/ffmpeg/
+
 # IDE files
 .vscode/
 .idea/
