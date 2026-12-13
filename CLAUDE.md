@@ -1,14 +1,17 @@
 # Splice (by SwiftEdit)
 
-Video editor written entirely in **Rust** (Cargo workspace, egui/eframe 0.38).
+Video editor written entirely in **Rust** (Cargo workspace). Two UI frontends
+over the same editor state: **GPUI** (default) and **egui/eframe 0.38**, chosen in
+Settings > Interface > Graphics engine (`SPLICE_GRAPHICS=gpui|egui` overrides).
+See `docs/gpui-port.md`.
 
 ## Structure
 ```
 crates/splice-core     data model, edits, undo, speaker layouts (ChannelLayout = FFmpeg channel mask), PanMatrix
 crates/splice-media    FFmpeg/ffprobe as a subprocess (probe, decode, waveform, thumbnails)
 crates/splice-engine   playback: frame cache, prefetch, mixer, cpal output
-crates/splice-ui       theme, fonts, icons, logo (shared)
-apps/splice            editor app (splash → start window → editor)
+crates/splice-ui       theme, fonts, icons, logo (shared); `gp/` = the GPUI kit
+apps/splice            editor app (splash → start window → editor); `gx/` = GPUI frontend
 apps/splice-installer  splice-setup (installer), splice-pack (packer)
 assets/                fonts, brand (logo SVG, .ico, .icns, PNGs)
 scripts/               make-demo-media.sh, package.sh (installer), package-macos.sh (DMG)
@@ -17,6 +20,9 @@ docs/screenshots/      screenshots for the README
 
 ## Rules
 - Everything stays in Rust; no C++/Qt.
+- Both frontends must look and behave the same: change a panel in egui
+  (`apps/splice/src/editor/…`) and GPUI (`apps/splice/src/gx/…`) together.
+- Rust 1.100 (`rust-toolchain.toml`), needed by GPUI.
 - No interruptions during playback: never block the UI or audio thread, never
   invalidate the frame cache because of an edit (keys are source positions).
 - Keep modules small and focused (one topic per file, ~150 lines as a guideline).
