@@ -19,7 +19,7 @@ mod inspector_video;
 pub(crate) mod media_pool;
 mod mixer;
 mod package;
-mod prefs;
+pub mod prefs;
 mod pagebar;
 mod shortcuts;
 mod surround_pad;
@@ -29,6 +29,7 @@ pub(crate) mod viewer;
 
 pub use media_pool::elide;
 pub use pagebar::Page;
+pub use shortcuts::Shortcut;
 
 use crate::settings::AppSettings;
 use egui::{Frame, Panel};

@@ -1,6 +1,42 @@
 use super::{Editor, Tool};
 use egui::{Key, Modifiers};
 
+/// What a keyboard shortcut does; both frontends map their keys to these.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Shortcut {
+    PlayPause,
+    Stop,
+    ShuttleForward,
+    ShuttleBackward,
+    FrameBack,
+    FrameForward,
+    SecondBack,
+    SecondForward,
+    PreviousCut,
+    NextCut,
+    Start,
+    End,
+    SelectTool,
+    BladeTool,
+    ToggleSnapping,
+    Split,
+    RippleDelete,
+    Delete,
+    Redo,
+    Undo,
+    SaveAs,
+    Save,
+    Import,
+    SelectAll,
+    ClearSelection,
+    MarkIn,
+    MarkOut,
+    Insert,
+    Append,
+    ZoomIn,
+    ZoomOut,
+}
+
 /// Industry-standard NLE shortcuts.
 pub fn handle(e: &mut Editor, ctx: &egui::Context) {
     if ctx.egui_wants_keyboard_input() {
@@ -10,115 +46,172 @@ pub fn handle(e: &mut Editor, ctx: &egui::Context) {
     let none = Modifiers::NONE;
     let cmd = Modifiers::COMMAND;
     let shift = Modifiers::SHIFT;
+    use Shortcut as S;
     if pressed(Key::Space, none) {
-        e.engine.toggle();
+        e.run_shortcut(S::PlayPause);
     }
     if pressed(Key::K, none) {
-        e.engine.pause();
+        e.run_shortcut(S::Stop);
     }
     if pressed(Key::L, none) {
-        let s = e.engine.speed();
-        e.engine.shuttle(if e.engine.is_playing() && s > 0 { (s * 2).min(16) } else { 1 });
+        e.run_shortcut(S::ShuttleForward);
     }
     if pressed(Key::J, none) {
-        let s = e.engine.speed();
-        e.engine.shuttle(if e.engine.is_playing() && s < 0 { (s * 2).max(-16) } else { -1 });
+        e.run_shortcut(S::ShuttleBackward);
     }
     if pressed(Key::ArrowLeft, none) {
-        e.engine.pause();
-        e.engine.seek(e.playhead() - 1);
+        e.run_shortcut(S::FrameBack);
     }
     if pressed(Key::ArrowRight, none) {
-        e.engine.pause();
-        e.engine.seek(e.playhead() + 1);
+        e.run_shortcut(S::FrameForward);
     }
     if pressed(Key::ArrowLeft, shift) {
-        e.engine.seek(e.playhead() - e.project.timeline.rate.nominal());
+        e.run_shortcut(S::SecondBack);
     }
     if pressed(Key::ArrowRight, shift) {
-        e.engine.seek(e.playhead() + e.project.timeline.rate.nominal());
+        e.run_shortcut(S::SecondForward);
     }
     if pressed(Key::ArrowUp, none) {
-        let pts = e.project.timeline.snap_points(&[]);
-        let ph = e.playhead();
-        if let Some(p) = pts.iter().rev().find(|p| **p < ph) {
-            e.engine.seek(*p);
-        }
+        e.run_shortcut(S::PreviousCut);
     }
     if pressed(Key::ArrowDown, none) {
-        let pts = e.project.timeline.snap_points(&[]);
-        let ph = e.playhead();
-        if let Some(p) = pts.iter().find(|p| **p > ph) {
-            e.engine.seek(*p);
-        }
+        e.run_shortcut(S::NextCut);
     }
     if pressed(Key::Home, none) {
-        e.engine.seek(0);
+        e.run_shortcut(S::Start);
     }
     if pressed(Key::End, none) {
-        e.engine.seek(e.project.timeline.duration());
+        e.run_shortcut(S::End);
     }
     if pressed(Key::A, none) {
-        e.tool = Tool::Select;
+        e.run_shortcut(S::SelectTool);
     }
     if pressed(Key::B, none) {
-        e.tool = Tool::Blade;
+        e.run_shortcut(S::BladeTool);
     }
     if pressed(Key::N, none) {
-        e.prefs.snapping = !e.prefs.snapping;
+        e.run_shortcut(S::ToggleSnapping);
     }
     if pressed(Key::B, cmd) || pressed(Key::Backslash, cmd) {
-        e.split_at_playhead();
+        e.run_shortcut(S::Split);
     }
     if pressed(Key::Delete, shift) || pressed(Key::Backspace, shift) {
-        e.delete_selection(true);
+        e.run_shortcut(S::RippleDelete);
     }
     if pressed(Key::Delete, none) || pressed(Key::Backspace, none) {
-        e.delete_selection(false);
+        e.run_shortcut(S::Delete);
     }
     if pressed(Key::Z, cmd | shift) || pressed(Key::Y, cmd) {
-        e.redo();
+        e.run_shortcut(S::Redo);
     }
     if pressed(Key::Z, cmd) {
-        e.undo();
+        e.run_shortcut(S::Undo);
     }
     if pressed(Key::S, cmd | shift) {
-        e.save(true);
+        e.run_shortcut(S::SaveAs);
     } else if pressed(Key::S, cmd) {
-        e.save(false);
+        e.run_shortcut(S::Save);
     }
     if pressed(Key::I, cmd) {
-        e.import_dialog();
+        e.run_shortcut(S::Import);
     }
     if pressed(Key::A, cmd) {
-        e.selection = e.project.timeline.clips.iter().map(|c| c.id).collect();
+        e.run_shortcut(S::SelectAll);
     }
     if pressed(Key::Escape, none) {
-        e.selection.clear();
+        e.run_shortcut(S::ClearSelection);
     }
     if pressed(Key::I, none) {
-        e.source.mark_in = Some(e.source.frame);
+        e.run_shortcut(S::MarkIn);
     }
     if pressed(Key::O, none) {
-        e.source.mark_out = Some(e.source.frame);
+        e.run_shortcut(S::MarkOut);
     }
     if pressed(Key::F9, none) {
-        if let Some(m) = e.source.media {
-            let range = super::viewer::source_range(e);
-            let ph = e.playhead();
-            e.insert_media(m, None, ph, range);
-        }
+        e.run_shortcut(S::Insert);
     }
     if pressed(Key::F12, none) || pressed(Key::E, shift) {
-        if let Some(m) = e.source.media {
-            let range = super::viewer::source_range(e);
-            e.append_media(m, range);
-        }
+        e.run_shortcut(S::Append);
     }
     if pressed(Key::Equals, cmd) || pressed(Key::Plus, cmd) {
-        e.tl_view.zoom_by(1.25);
+        e.run_shortcut(S::ZoomIn);
     }
     if pressed(Key::Minus, cmd) {
-        e.tl_view.zoom_by(0.8);
+        e.run_shortcut(S::ZoomOut);
+    }
+}
+
+impl Editor {
+    /// Runs the command of a keyboard shortcut.
+    pub fn run_shortcut(&mut self, s: Shortcut) {
+        let e = self;
+        match s {
+            Shortcut::PlayPause => e.engine.toggle(),
+            Shortcut::Stop => e.engine.pause(),
+            Shortcut::ShuttleForward => {
+                let s = e.engine.speed();
+                e.engine.shuttle(if e.engine.is_playing() && s > 0 { (s * 2).min(16) } else { 1 });
+            }
+            Shortcut::ShuttleBackward => {
+                let s = e.engine.speed();
+                e.engine.shuttle(if e.engine.is_playing() && s < 0 { (s * 2).max(-16) } else { -1 });
+            }
+            Shortcut::FrameBack => {
+                e.engine.pause();
+                e.engine.seek(e.playhead() - 1);
+            }
+            Shortcut::FrameForward => {
+                e.engine.pause();
+                e.engine.seek(e.playhead() + 1);
+            }
+            Shortcut::SecondBack => e.engine.seek(e.playhead() - e.project.timeline.rate.nominal()),
+            Shortcut::SecondForward => e.engine.seek(e.playhead() + e.project.timeline.rate.nominal()),
+            Shortcut::PreviousCut => {
+                let pts = e.project.timeline.snap_points(&[]);
+                let ph = e.playhead();
+                if let Some(p) = pts.iter().rev().find(|p| **p < ph) {
+                    e.engine.seek(*p);
+                }
+            }
+            Shortcut::NextCut => {
+                let pts = e.project.timeline.snap_points(&[]);
+                let ph = e.playhead();
+                if let Some(p) = pts.iter().find(|p| **p > ph) {
+                    e.engine.seek(*p);
+                }
+            }
+            Shortcut::Start => e.engine.seek(0),
+            Shortcut::End => e.engine.seek(e.project.timeline.duration()),
+            Shortcut::SelectTool => e.tool = Tool::Select,
+            Shortcut::BladeTool => e.tool = Tool::Blade,
+            Shortcut::ToggleSnapping => e.prefs.snapping = !e.prefs.snapping,
+            Shortcut::Split => e.split_at_playhead(),
+            Shortcut::RippleDelete => e.delete_selection(true),
+            Shortcut::Delete => e.delete_selection(false),
+            Shortcut::Redo => e.redo(),
+            Shortcut::Undo => e.undo(),
+            Shortcut::SaveAs => e.save(true),
+            Shortcut::Save => e.save(false),
+            Shortcut::Import => e.import_dialog(),
+            Shortcut::SelectAll => e.selection = e.project.timeline.clips.iter().map(|c| c.id).collect(),
+            Shortcut::ClearSelection => e.selection.clear(),
+            Shortcut::MarkIn => e.source.mark_in = Some(e.source.frame),
+            Shortcut::MarkOut => e.source.mark_out = Some(e.source.frame),
+            Shortcut::Insert => {
+                if let Some(m) = e.source.media {
+                    let range = super::viewer::source_range(e);
+                    let ph = e.playhead();
+                    e.insert_media(m, None, ph, range);
+                }
+            }
+            Shortcut::Append => {
+                if let Some(m) = e.source.media {
+                    let range = super::viewer::source_range(e);
+                    e.append_media(m, range);
+                }
+            }
+            Shortcut::ZoomIn => e.tl_view.zoom_by(1.25),
+            Shortcut::ZoomOut => e.tl_view.zoom_by(0.8),
+        }
     }
 }

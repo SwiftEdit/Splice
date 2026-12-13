@@ -20,6 +20,12 @@ pub struct LayoutDesigner {
     pub open: Option<Target>,
     pub layout: Option<ChannelLayout>,
     name: String,
+    /// Layout applied with "Apply" in frontends that cannot return it from
+    /// [`Self::show`] (GPUI: set by the dialog, taken by `gx::designer::take_result`).
+    pub result: Option<(Target, ChannelLayout)>,
+    /// Frontend-owned dialog state (GPUI keeps its text field and pending
+    /// clicks here); `None` while closed or in egui.
+    pub frontend: Option<Box<dyn std::any::Any>>,
 }
 
 impl LayoutDesigner {
@@ -27,6 +33,30 @@ impl LayoutDesigner {
         self.open = Some(target);
         self.layout = Some(start);
         self.name = store::display_name(start);
+    }
+
+    /// Name typed for the layout (saved with "Save as Preset").
+    pub fn name(&self) -> &str {
+        &self.name
+    }
+
+    pub fn set_name(&mut self, name: String) {
+        self.name = name;
+    }
+
+    /// Switches one speaker on or off (never the last one) and renames the layout.
+    pub fn toggle(&mut self, s: splice_core::Speaker) {
+        let next = self.layout.unwrap_or(ChannelLayout::Stereo).toggled(s);
+        if !next.is_empty() {
+            self.layout = Some(next);
+            self.name = store::display_name(next);
+        }
+    }
+
+    /// Starts from a preset or a saved layout.
+    pub fn pick(&mut self, layout: ChannelLayout, name: &str) {
+        self.layout = Some(layout);
+        self.name = name.to_string();
     }
 
     /// Shows the dialog; returns the target and layout when "Apply" is pressed.

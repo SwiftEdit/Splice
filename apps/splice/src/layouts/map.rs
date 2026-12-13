@@ -17,7 +17,7 @@ pub fn interactive(ui: &mut Ui, size: Vec2, layout: ChannelLayout) -> Option<Spe
 }
 
 /// Position of a speaker: contextual when active, nominal otherwise.
-fn position(layout: ChannelLayout, s: Speaker) -> Option<[f32; 3]> {
+pub fn position(layout: ChannelLayout, s: Speaker) -> Option<[f32; 3]> {
     if layout.has(s) {
         let i = layout.speakers().iter().position(|x| x.bit == s.bit)?;
         return layout.speaker_positions_3d()[i];

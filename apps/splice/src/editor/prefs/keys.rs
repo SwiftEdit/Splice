@@ -5,7 +5,7 @@ use splice_ui::{fonts, theme};
 
 const CMD: &str = if cfg!(target_os = "macos") { "Cmd" } else { "Ctrl" };
 
-fn groups() -> Vec<(&'static str, Vec<(String, &'static str)>)> {
+pub fn groups() -> Vec<(&'static str, Vec<(String, &'static str)>)> {
     let c = |k: &str| format!("{CMD}+{k}");
     vec![
         (
