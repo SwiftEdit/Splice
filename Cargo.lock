@@ -5099,6 +5099,7 @@ dependencies = [
  "image",
  "log",
  "resvg 0.50.0",
+ "unicode-segmentation",
 ]
 
 [[package]]

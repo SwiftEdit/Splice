@@ -20,17 +20,17 @@ pub enum WelcomeAction {
     Demo(PathBuf),
 }
 
-struct Card {
-    name: String,
-    sub: String,
-    action: WelcomeAction,
-    path: Option<PathBuf>,
+pub(crate) struct Card {
+    pub name: String,
+    pub sub: String,
+    pub action: WelcomeAction,
+    pub path: Option<PathBuf>,
 }
 
 pub struct Welcome {
     pub new_project: NewProjectDialog,
-    selected: usize,
-    info: HashMap<PathBuf, Vec<(String, String)>>,
+    pub selected: usize,
+    pub info: HashMap<PathBuf, Vec<(String, String)>>,
     pub demo_dir: Option<PathBuf>,
     pub boot_info: Vec<(String, String)>,
 }
@@ -65,7 +65,7 @@ impl Welcome {
         action
     }
 
-    fn cards(&self, settings: &AppSettings) -> Vec<Card> {
+    pub(crate) fn cards(&self, settings: &AppSettings) -> Vec<Card> {
         let mut cards = Vec::new();
         if let Some(d) = &self.demo_dir {
             cards.push(Card { name: "Splice Demo".into(), sub: "Sample project".into(), action: WelcomeAction::Demo(d.clone()), path: None });
@@ -173,7 +173,7 @@ impl Welcome {
 
 }
 
-fn clone_action(a: &WelcomeAction) -> WelcomeAction {
+pub(crate) fn clone_action(a: &WelcomeAction) -> WelcomeAction {
     match a {
         WelcomeAction::Open(p) => WelcomeAction::Open(p.clone()),
         WelcomeAction::Demo(p) => WelcomeAction::Demo(p.clone()),
@@ -181,7 +181,7 @@ fn clone_action(a: &WelcomeAction) -> WelcomeAction {
     }
 }
 
-fn demo_facts(dir: Option<&std::path::Path>) -> Vec<(String, String)> {
+pub(crate) fn demo_facts(dir: Option<&std::path::Path>) -> Vec<(String, String)> {
     let location = dir.map(|d| crate::editor::elide(&d.display().to_string(), 30)).unwrap_or_default();
     let mut rows: Vec<(String, String)> = [
         ("Format", "1920 × 1080 · 16:9"),
@@ -198,7 +198,7 @@ fn demo_facts(dir: Option<&std::path::Path>) -> Vec<(String, String)> {
     rows
 }
 
-fn project_facts(path: &std::path::Path) -> Vec<(String, String)> {
+pub(crate) fn project_facts(path: &std::path::Path) -> Vec<(String, String)> {
     let Ok(p) = Project::load(path) else {
         return vec![("Status".into(), "Could not read project file".into()), ("Location".into(), path.display().to_string())];
     };

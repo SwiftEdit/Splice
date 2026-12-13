@@ -7,4 +7,4 @@ mod store;
 
 pub use designer::{LayoutDesigner, Target};
 pub use menu::{menu, Pick};
-pub use store::{display_name, save_user};
+pub use store::{display_name, save_user, user_layouts};

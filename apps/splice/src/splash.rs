@@ -23,7 +23,7 @@ struct Progress {
 }
 
 pub struct Splash {
-    started: Instant,
+    pub started: Instant,
     progress: Arc<Mutex<Progress>>,
 }
 
@@ -41,6 +41,24 @@ impl Splash {
     pub fn finished(&self) -> Option<BootReport> {
         let p = self.progress.lock().unwrap();
         (p.done && self.started.elapsed() >= MIN_SHOWN).then(|| p.report.clone())
+    }
+
+    /// Finished boot steps and the current label.
+    pub fn state(&self) -> (usize, String) {
+        let g = self.progress.lock().unwrap();
+        (g.step, g.label.clone())
+    }
+
+    /// Progress bar fill (0..1) and its label; the bar is animated so it
+    /// never runs ahead of the minimum display time.
+    pub fn shown(&self) -> (f32, String) {
+        let (step, label) = self.state();
+        let t = self.started.elapsed().as_secs_f32();
+        let target = (step as f32 / STEPS as f32).min(1.0);
+        let shown = target.min(t / (MIN_SHOWN.as_secs_f32() * 0.92));
+        // The label follows the animated bar, so "Ready" only shows at 100 %.
+        let label = if shown >= 0.999 { label } else { LABELS[((shown * STEPS as f32) as usize).min(LABELS.len() - 1)].to_string() };
+        (shown, label)
     }
 
     pub fn ui(&self, ui: &mut egui::Ui) {

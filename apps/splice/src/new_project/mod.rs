@@ -1,7 +1,7 @@
 //! "New Project" dialog: frame format (16:9, 9:16 …), resolution, frame
 //! rate, audio master bus and starting tracks: everything a project needs.
 
-mod formats;
+pub(crate) mod formats;
 mod view;
 
 pub use formats::ratio_label;
@@ -23,18 +23,18 @@ pub struct NewProjectSpec {
 
 pub struct NewProjectDialog {
     pub open: bool,
-    name: String,
-    aspect: usize,
+    pub(crate) name: String,
+    pub(crate) aspect: usize,
     /// Index into the aspect's sizes; `None` = custom size.
-    size: Option<usize>,
-    custom: (u32, u32),
-    rate: usize,
-    master: ChannelLayout,
-    video_tracks: usize,
-    audio_tracks: usize,
-    audio_layout: ChannelLayout,
-    speaker_tracks: bool,
-    designer: LayoutDesigner,
+    pub(crate) size: Option<usize>,
+    pub(crate) custom: (u32, u32),
+    pub(crate) rate: usize,
+    pub(crate) master: ChannelLayout,
+    pub(crate) video_tracks: usize,
+    pub(crate) audio_tracks: usize,
+    pub(crate) audio_layout: ChannelLayout,
+    pub(crate) speaker_tracks: bool,
+    pub(crate) designer: LayoutDesigner,
 }
 
 impl Default for NewProjectDialog {
@@ -65,7 +65,7 @@ impl NewProjectDialog {
         self.master = ChannelLayout::Surround714;
     }
 
-    fn frame_size(&self) -> (u32, u32) {
+    pub(crate) fn frame_size(&self) -> (u32, u32) {
         match self.size {
             Some(i) => {
                 let (_, w, h) = formats::ASPECTS[self.aspect].sizes[i];
@@ -75,7 +75,7 @@ impl NewProjectDialog {
         }
     }
 
-    fn spec(&self) -> NewProjectSpec {
+    pub(crate) fn spec(&self) -> NewProjectSpec {
         let (width, height) = self.frame_size();
         let (_, n, d) = formats::RATES[self.rate];
         let name = self.name.trim();

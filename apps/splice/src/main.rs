@@ -3,6 +3,7 @@
 mod app;
 mod autopilot;
 mod editor;
+mod gx;
 mod layouts;
 mod new_project;
 mod prefs;
@@ -12,6 +13,11 @@ mod welcome;
 
 fn main() -> eframe::Result {
     env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("warn")).init();
+    let settings = settings::AppSettings::load();
+    if prefs::Graphics::from_env().unwrap_or(settings.prefs.graphics) == prefs::Graphics::Gpui {
+        gx::run(settings);
+        return Ok(());
+    }
     let viewport = egui::ViewportBuilder::default()
         .with_title("Splice")
         .with_app_id("splice")

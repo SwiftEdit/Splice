@@ -10,6 +10,7 @@ gpui.workspace = true
 resvg = "0.50"
 log.workspace = true
 image.workspace = true
+unicode-segmentation = "1"
 
 [dev-dependencies]
 image = { version = "0.25", default-features = false, features = ["png", "ico"] }
