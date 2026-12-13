@@ -136,6 +136,8 @@ pub struct XformDrag {
     /// Transform position when the drag began (snapping works on the raw position).
     start: (f32, f32),
     down: Pos2,
+    /// Past egui's 6 px drag threshold: the picture follows the mouse.
+    moving: bool,
     /// Snap lines shown while dragging (frame pixels).
     guides: (Option<f32>, Option<f32>),
 }
@@ -236,11 +238,16 @@ fn program_input(v: &mut EditorView, ev: CanvasEvent, rect: Rect, _: &mut gpui::
             if !Rect::from_points(&q).intersect(canvas).contains(pos) {
                 return false;
             }
-            v.viewer.xform = Some(XformDrag { clip, start: (cur.x, cur.y), down: pos, guides: (None, None) });
+            v.viewer.xform = Some(XformDrag { clip, start: (cur.x, cur.y), down: pos, moving: false, guides: (None, None) });
             true
         }
         CanvasEvent::Move { pos, pressed: Some(MouseButton::Left), mods, .. } if v.viewer.xform.is_some() => {
-            drag_picture(v, canvas, pos, mods.alt);
+            let d = v.viewer.xform.as_mut().expect("checked");
+            // egui starts a drag only after the pointer moved 6 px.
+            d.moving |= (pos - d.down).length() > 6.0;
+            if d.moving {
+                drag_picture(v, canvas, pos, mods.alt);
+            }
             true
         }
         CanvasEvent::Up { button: MouseButton::Left, .. } => v.viewer.xform.take().is_some(),
