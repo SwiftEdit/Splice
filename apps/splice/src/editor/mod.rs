@@ -4,7 +4,7 @@ mod animate;
 mod assets;
 mod commands;
 mod curve;
-mod compositor;
+pub(crate) mod compositor;
 mod deliver;
 pub mod demo;
 mod effects;
@@ -25,7 +25,7 @@ mod shortcuts;
 mod surround_pad;
 mod timeline;
 mod topbar;
-mod viewer;
+pub(crate) mod viewer;
 
 pub use media_pool::elide;
 pub use pagebar::Page;

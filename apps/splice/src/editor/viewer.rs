@@ -352,7 +352,7 @@ fn transport_placeholder(ui: &Ui, rect: Rect) {
 }
 
 /// Closest edge-to-line distance within `threshold`: (offset, line).
-fn snap_axis(edges: [f32; 3], lines: [f32; 3], threshold: f32) -> Option<(f32, f32)> {
+pub(crate) fn snap_axis(edges: [f32; 3], lines: [f32; 3], threshold: f32) -> Option<(f32, f32)> {
     let mut best: Option<(f32, f32)> = None;
     for edge in edges {
         for line in lines {

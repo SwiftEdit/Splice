@@ -2,7 +2,7 @@
 //! viewer (transforms, keyframes, fades, transitions) and pipes the pictures
 //! into FFmpeg, which encodes them together with the surround mix.
 
-mod raster;
+pub(crate) mod raster;
 mod source;
 
 use super::export::{audio_graph, encoder_args, ExportSettings};
