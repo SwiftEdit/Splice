@@ -110,6 +110,7 @@ impl Editor {
             ..Default::default()
         };
         let engine = Engine::new(project.timeline.clone(), engine_settings);
+        encoders::warm_up();
         let mut editor = Self {
             engine,
             history: History::default(),

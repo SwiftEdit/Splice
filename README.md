@@ -9,9 +9,9 @@
 </div>
 
 **Download** (built automatically from `main`):
-[Windows (Splice-Setup.exe)](https://github.com/SwiftEdit/swiftedit-video/releases/latest/download/Splice-Setup.exe) ·
-[macOS Apple silicon (.dmg)](https://github.com/SwiftEdit/swiftedit-video/releases/latest/download/Splice-macOS-arm64.dmg) ·
-[macOS Intel (.dmg)](https://github.com/SwiftEdit/swiftedit-video/releases/latest/download/Splice-macOS-intel.dmg)
+[Windows (Splice-Setup.exe)](https://github.com/SwiftEdit/Splice/releases/latest/download/Splice-Setup.exe) ·
+[macOS Apple silicon (.dmg)](https://github.com/SwiftEdit/Splice/releases/latest/download/Splice-macOS-arm64.dmg) ·
+[macOS Intel (.dmg)](https://github.com/SwiftEdit/Splice/releases/latest/download/Splice-macOS-intel.dmg)
 
 On Windows, running a newer setup updates an installed Splice. On macOS, drag
 Splice into Applications; the app is not notarised, so the first launch needs
