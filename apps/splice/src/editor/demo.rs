@@ -183,7 +183,7 @@ pub fn select_surround(e: &mut Editor) {
 
 
 /// Screenshot: a transition selected, the Wipes in the library.
-pub fn show_transition(e: &mut Editor, ctx: &egui::Context) {
+pub fn show_transition(e: &mut Editor) {
     e.engine.pause();
     let tl = &e.project.timeline;
     let clip = tl.clips.iter().find(|c| c.transition.is_some_and(|t| t.kind == TransitionKind::IrisRound)).cloned();
@@ -194,12 +194,12 @@ pub fn show_transition(e: &mut Editor, ctx: &egui::Context) {
     e.effects_category = 1;
     e.inspector_tab = InspectorTab::Video;
     for (s, open) in [("Transform", false), ("Composite", false), ("Animation", false), ("Fades", false), ("Transition In", true)] {
-        super::inspector::set_section_open(ctx, s, open);
+        e.set_section_open(s, open);
     }
 }
 
 /// Screenshot: the title's keyframes and their curve, the animations list.
-pub fn show_keyframes(e: &mut Editor, ctx: &egui::Context) {
+pub fn show_keyframes(e: &mut Editor) {
     let tl = &e.project.timeline;
     let clip = tl.clips.iter().find(|c| c.name.starts_with("Splice_Title")).cloned();
     if let Some(c) = clip {
@@ -208,6 +208,6 @@ pub fn show_keyframes(e: &mut Editor, ctx: &egui::Context) {
     }
     e.effects_category = splice_core::TransitionKind::GROUPS.len();
     for (s, open) in [("Transform", true), ("Composite", false), ("Animation", true), ("Fades", false), ("Transition In", false)] {
-        super::inspector::set_section_open(ctx, s, open);
+        e.set_section_open(s, open);
     }
 }

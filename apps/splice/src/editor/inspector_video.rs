@@ -11,7 +11,7 @@ use splice_ui::widgets::prop_row;
 
 pub fn video_tab(e: &mut Editor, ui: &mut Ui, clip: &Clip) {
     let animated = !clip.anim.is_empty();
-    section(ui, "Transform", clip.transform != Default::default() || animated, |ui| {
+    section(e, ui, "Transform", clip.transform != Default::default() || animated, |e, ui| {
         animate::row(e, ui, clip, Param::Zoom, "Zoom", |v| Slider::new(v, 0.05..=4.0).logarithmic(true).fixed_decimals(3));
         animate::row(e, ui, clip, Param::X, "Position X", |v| Slider::new(v, -2000.0..=2000.0).fixed_decimals(1));
         animate::row(e, ui, clip, Param::Y, "Position Y", |v| Slider::new(v, -2000.0..=2000.0).fixed_decimals(1));
@@ -40,10 +40,10 @@ pub fn video_tab(e: &mut Editor, ui: &mut Ui, clip: &Clip) {
             });
         }
     });
-    section(ui, "Composite", clip.transform.opacity < 1.0 || clip.anim.is_animated(Param::Opacity), |ui| {
+    section(e, ui, "Composite", clip.transform.opacity < 1.0 || clip.anim.is_animated(Param::Opacity), |e, ui| {
         animate::row(e, ui, clip, Param::Opacity, "Opacity", |v| Slider::new(v, 0.0..=1.0).fixed_decimals(2));
     });
-    section(ui, "Animation", animated, |ui| animate::motion_section(e, ui, clip, &Param::VIDEO));
+    section(e, ui, "Animation", animated, |e, ui| animate::motion_section(e, ui, clip, &Param::VIDEO));
     fade_section(e, ui, clip);
     transition_section(e, ui, clip);
 }
@@ -52,7 +52,7 @@ pub fn video_tab(e: &mut Editor, ui: &mut Ui, clip: &Clip) {
 pub fn fade_section(e: &mut Editor, ui: &mut Ui, clip: &Clip) {
     let fps = e.project.timeline.rate.as_f64() as f32;
     let id = clip.id;
-    section(ui, "Fades", clip.fade_in > 0 || clip.fade_out > 0, |ui| {
+    section(e, ui, "Fades", clip.fade_in > 0 || clip.fade_out > 0, |e, ui| {
         for out in [false, true] {
             let (frames, ease) = if out { (clip.fade_out, clip.fade_out_ease) } else { (clip.fade_in, clip.fade_in_ease) };
             let mut secs = frames as f32 / fps;
@@ -99,7 +99,7 @@ pub fn fade_section(e: &mut Editor, ui: &mut Ui, clip: &Clip) {
 pub fn transition_section(e: &mut Editor, ui: &mut Ui, clip: &Clip) {
     let id = clip.id;
     let fps = e.project.timeline.rate.as_f64() as f32;
-    section(ui, "Transition In", clip.transition.is_some(), |ui| {
+    section(e, ui, "Transition In", clip.transition.is_some(), |e, ui| {
         let Some(tr) = clip.transition else {
             hint(ui, "Drag a transition from the Effects Library onto the cut before this clip.");
             return;
