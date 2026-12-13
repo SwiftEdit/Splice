@@ -1,15 +1,21 @@
 //! The main editing window.
 
+mod animate;
 mod assets;
 mod commands;
+mod curve;
 mod compositor;
 mod deliver;
-mod demo;
+pub mod demo;
 mod effects;
+mod effects_apply;
+mod effects_preview;
 mod encoders;
 pub mod export;
+pub mod render;
 mod generators;
 mod inspector;
+mod inspector_video;
 mod media_pool;
 mod mixer;
 mod package;

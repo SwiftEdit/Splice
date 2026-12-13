@@ -4,7 +4,9 @@
 //! serialisable. The playback engine works on immutable `Arc<Timeline>`
 //! snapshots, so an edit never has to pause or lock the player.
 
+pub mod anim;
 pub mod clip;
+pub mod ease;
 pub mod edit;
 pub mod history;
 pub mod ids;
@@ -19,6 +21,10 @@ pub mod speaker;
 pub mod time;
 pub mod timeline;
 pub mod track;
+pub mod transition;
+pub mod transition_kind;
+pub mod shapes;
+pub mod geom;
 
 pub use clip::{Clip, ClipAudio, Transform};
 pub use ids::{ClipId, MediaId, TrackId};
@@ -32,3 +38,6 @@ pub use project::Project;
 pub use time::{FrameRate, Timecode, SAMPLE_RATE};
 pub use timeline::Timeline;
 pub use track::{Track, TrackKind};
+pub use anim::{Animation, Key, Param};
+pub use ease::{Bezier, Ease};
+pub use transition::{Layer, Transition, TransitionKind};

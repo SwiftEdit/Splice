@@ -49,7 +49,7 @@ pub fn show(e: &mut Editor, ui: &mut Ui) {
         let is_audio = e.project.timeline.track(clip.track).is_some_and(|t| t.kind == TrackKind::Audio);
         tabs(e, ui, is_audio);
         egui::ScrollArea::vertical().auto_shrink(false).show(ui, |ui| match e.inspector_tab {
-            InspectorTab::Video if !is_audio => video_tab(e, ui, &clip),
+            InspectorTab::Video if !is_audio => super::inspector_video::video_tab(e, ui, &clip),
             InspectorTab::File => file_tab(e, ui, clip.media),
             _ => audio_tab(e, ui, &clip),
         });
@@ -84,7 +84,12 @@ fn set_open(ui: &Ui, key: &str, v: bool) {
     ui.ctx().data_mut(|d| d.insert_temp(egui::Id::unique(("insp", key)), v));
 }
 
-fn section(ui: &mut Ui, title: &str, enabled: bool, body: impl FnOnce(&mut Ui)) {
+/// Opens or closes an inspector section (used for screenshots).
+pub fn set_section_open(ctx: &egui::Context, title: &str, open: bool) {
+    ctx.data_mut(|d| d.insert_temp(egui::Id::unique(("insp", title)), open));
+}
+
+pub fn section(ui: &mut Ui, title: &str, enabled: bool, body: impl FnOnce(&mut Ui)) {
     let mut open = open_state(ui, title);
     section_header(ui, title, &mut open, enabled);
     set_open(ui, title, open);
@@ -92,56 +97,6 @@ fn section(ui: &mut Ui, title: &str, enabled: bool, body: impl FnOnce(&mut Ui)) 
         ui.add_space(4.0);
         body(ui);
         ui.add_space(6.0);
-    }
-}
-
-fn video_tab(e: &mut Editor, ui: &mut Ui, clip: &splice_core::Clip) {
-    let ids = vec![clip.id];
-    let mut t = clip.transform;
-    let mut changed = false;
-    let fps = e.project.timeline.rate.as_f64() as f32;
-    let (mut fi, mut fo) = (clip.fade_in as f32 / fps, clip.fade_out as f32 / fps);
-    section(ui, "Transform", t != Default::default(), |ui| {
-        prop_row(ui, "Zoom", |ui| changed |= ui.add(Slider::new(&mut t.zoom, 0.05..=4.0).logarithmic(true).fixed_decimals(3)).changed());
-        prop_row(ui, "Position X", |ui| changed |= ui.add(Slider::new(&mut t.x, -2000.0..=2000.0).fixed_decimals(1)).changed());
-        prop_row(ui, "Position Y", |ui| changed |= ui.add(Slider::new(&mut t.y, -2000.0..=2000.0).fixed_decimals(1)).changed());
-        prop_row(ui, "Rotation", |ui| changed |= ui.add(Slider::new(&mut t.rotation, -180.0..=180.0).suffix("°").fixed_decimals(1)).changed());
-        prop_row(ui, "Flip", |ui| {
-            changed |= ui.toggle_value(&mut t.flip_h, format!("{} H", icons::ARROW_RIGHT)).changed();
-            changed |= ui.toggle_value(&mut t.flip_v, "V").changed();
-            if ui.button(icons::ROTATE).on_hover_text("Reset transform").clicked() {
-                let o = t.opacity;
-                t = Default::default();
-                t.opacity = o;
-                changed = true;
-            }
-        });
-    });
-    section(ui, "Composite", t.opacity < 1.0, |ui| {
-        let mut pct = t.opacity * 100.0;
-        prop_row(ui, "Opacity", |ui| changed |= ui.add(Slider::new(&mut pct, 0.0..=100.0).suffix(" %").fixed_decimals(1)).changed());
-        t.opacity = pct / 100.0;
-    });
-    let mut fades_changed = false;
-    section(ui, "Dissolve", clip.fade_in > 0 || clip.fade_out > 0, |ui| {
-        prop_row(ui, "Fade In", |ui| fades_changed |= ui.add(Slider::new(&mut fi, 0.0..=5.0).suffix(" s").fixed_decimals(2)).changed());
-        prop_row(ui, "Fade Out", |ui| fades_changed |= ui.add(Slider::new(&mut fo, 0.0..=5.0).suffix(" s").fixed_decimals(2)).changed());
-    });
-    if changed {
-        e.edit_live("Transform", |tl| {
-            for c in tl.clips_mut(&ids) {
-                c.transform = t;
-            }
-        });
-    }
-    if fades_changed {
-        let (a, b) = ((fi * fps) as i64, (fo * fps) as i64);
-        e.edit_live("Fade", |tl| {
-            for c in tl.clips_mut(&ids) {
-                c.fade_in = a.min(c.duration);
-                c.fade_out = b.min(c.duration);
-            }
-        });
     }
 }
 
@@ -160,7 +115,7 @@ fn audio_tab(e: &mut Editor, ui: &mut Ui, clip: &splice_core::Clip) {
     let mut a = audio_clip.audio;
     let mut changed = false;
     section(ui, "Volume", a.gain_db != 0.0 || a.muted, |ui| {
-        prop_row(ui, "Gain", |ui| changed |= ui.add(Slider::new(&mut a.gain_db, -60.0..=12.0).suffix(" dB").fixed_decimals(1)).changed());
+        super::animate::row(e, ui, &audio_clip, splice_core::Param::Volume, "Gain", |v| Slider::new(v, -60.0..=12.0).suffix(" dB").fixed_decimals(1));
         prop_row(ui, "Mute", |ui| changed |= ui.checkbox(&mut a.muted, "").changed());
     });
     let pan_target = if track_layout.is_surround() { track_layout } else { master };
@@ -209,6 +164,11 @@ fn audio_tab(e: &mut Editor, ui: &mut Ui, clip: &splice_core::Clip) {
             }
         });
     }
+    if audio_clip.anim.is_animated(splice_core::Param::Volume) {
+        section(ui, "Volume Animation", true, |ui| super::animate::motion_section(e, ui, &audio_clip, &[splice_core::Param::Volume]));
+    }
+    super::inspector_video::fade_section(e, ui, &audio_clip);
+    super::inspector_video::transition_section(e, ui, &audio_clip);
 }
 
 fn file_tab(e: &mut Editor, ui: &mut Ui, media: splice_core::MediaId) {

@@ -53,6 +53,7 @@ pub fn paint(p: &Painter, clip: &Clip, rect: Rect, kind: TrackKind, media: Optio
         }
     }
     paint_fades(p, clip, r, ppf);
+    super::super::animate::paint_marks(p, clip, r, ppf);
     if !clip.enabled || clip.audio.muted && kind == TrackKind::Audio {
         p.rect_filled(r, CornerRadius::same(3), Color32::from_black_alpha(130));
     }

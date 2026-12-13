@@ -106,7 +106,7 @@ impl Autopilot {
                 // Optional: really render the demo (7.1.4 → 12-channel PCM in MOV).
                 e.engine.pause();
                 e.deliver.settings.folder = self.out.join("render");
-                match crate::editor::export::start(&e.project, &e.deliver.settings) {
+                match crate::editor::render::start(&e.project, &e.deliver.settings) {
                     Ok(job) => e.deliver.job = Some(job),
                     Err(err) => eprintln!("render failed to start: {err}"),
                 }
@@ -149,7 +149,24 @@ impl Autopilot {
                 self.shot(ctx, "10-media-page.png");
                 self.next();
             }
-            (18, _) if self.waited(1500) => {
+            (18, Stage::Editor(e)) if self.waited(400) => {
+                e.page = Page::Edit;
+                crate::editor::demo::show_transition(e, ctx);
+                self.next();
+            }
+            (19, Stage::Editor(_)) if self.waited(1500) => {
+                self.shot(ctx, "11-transitions.png");
+                self.next();
+            }
+            (20, Stage::Editor(e)) if self.waited(400) => {
+                crate::editor::demo::show_keyframes(e, ctx);
+                self.next();
+            }
+            (21, Stage::Editor(_)) if self.waited(1500) => {
+                self.shot(ctx, "12-keyframes.png");
+                self.next();
+            }
+            (22, _) if self.waited(1500) => {
                 ctx.send_viewport_cmd(egui::ViewportCommand::Close);
                 return false;
             }

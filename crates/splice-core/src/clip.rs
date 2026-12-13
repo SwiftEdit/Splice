@@ -1,3 +1,6 @@
+use crate::anim::{Animation, Param};
+use crate::ease::Ease;
+use crate::transition::Transition;
 use crate::{ClipId, MediaId, SurroundPan, TrackId};
 use serde::{Deserialize, Serialize};
 
@@ -53,7 +56,17 @@ pub struct Clip {
     pub audio: ClipAudio,
     pub fade_in: i64,
     pub fade_out: i64,
+    /// Curves of the fades (how they start and stop).
+    #[serde(default)]
+    pub fade_in_ease: Ease,
+    #[serde(default)]
+    pub fade_out_ease: Ease,
     pub enabled: bool,
+    #[serde(default, skip_serializing_if = "Animation::is_empty")]
+    pub anim: Animation,
+    /// Transition from the clip before this one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub transition: Option<Transition>,
 }
 
 impl Clip {
@@ -71,7 +84,11 @@ impl Clip {
             audio: ClipAudio::default(),
             fade_in: 0,
             fade_out: 0,
+            fade_in_ease: Ease::InOut,
+            fade_out_ease: Ease::InOut,
             enabled: true,
+            anim: Animation::default(),
+            transition: None,
         }
     }
 
@@ -95,13 +112,73 @@ impl Clip {
     /// Fade envelope (0..=1) at a timeline frame, used for video and audio.
     pub fn fade_gain(&self, frame: f64) -> f32 {
         let local = frame - self.start as f64;
-        let mut g = 1.0f64;
+        let mut g = 1.0f32;
         if self.fade_in > 0 {
-            g = g.min(local / self.fade_in as f64);
+            g = g.min(self.fade_in_ease.apply((local / self.fade_in as f64) as f32).clamp(0.0, 1.0));
         }
         if self.fade_out > 0 {
-            g = g.min((self.end() as f64 - frame) / self.fade_out as f64);
+            g = g.min(self.fade_out_ease.apply(((self.end() as f64 - frame) / self.fade_out as f64) as f32).clamp(0.0, 1.0));
         }
-        g.clamp(0.0, 1.0) as f32
+        g
+    }
+
+    /// Transform at a (fractional) clip-local frame, keyframes applied.
+    pub fn transform_at(&self, local: f64) -> Transform {
+        let (a, t) = (&self.anim, &self.transform);
+        if a.is_empty() {
+            return *t;
+        }
+        Transform {
+            x: a.value(Param::X, local, t.x),
+            y: a.value(Param::Y, local, t.y),
+            zoom: a.value(Param::Zoom, local, t.zoom).max(0.0),
+            rotation: a.value(Param::Rotation, local, t.rotation),
+            opacity: a.value(Param::Opacity, local, t.opacity).clamp(0.0, 1.0),
+            ..*t
+        }
+    }
+
+    /// Largest zoom the clip reaches (for render quality).
+    pub fn max_zoom(&self) -> f32 {
+        self.anim.keys(Param::Zoom).iter().map(|k| k.value).fold(self.transform.zoom, f32::max)
+    }
+
+    /// Clip volume in dB at a clip-local frame (keyframes applied).
+    pub fn gain_db_at(&self, local: f64) -> f32 {
+        self.anim.value(Param::Volume, local, self.audio.gain_db)
+    }
+
+    /// Sets a property: as a keyframe at `local` when it is animated,
+    /// otherwise as its fixed value.
+    pub fn set_param(&mut self, p: Param, local: i64, v: f32) {
+        if self.anim.is_animated(p) {
+            self.anim.set_key(p, local, v);
+            return;
+        }
+        match p {
+            Param::X => self.transform.x = v,
+            Param::Y => self.transform.y = v,
+            Param::Zoom => self.transform.zoom = v,
+            Param::Rotation => self.transform.rotation = v,
+            Param::Opacity => self.transform.opacity = v,
+            Param::Volume => self.audio.gain_db = v,
+        }
+    }
+
+    /// Current value of an animatable property (base value or keyframes).
+    pub fn param_value(&self, p: Param, local: f64) -> f32 {
+        match p {
+            Param::Volume => self.gain_db_at(local),
+            _ => {
+                let t = self.transform_at(local);
+                match p {
+                    Param::X => t.x,
+                    Param::Y => t.y,
+                    Param::Zoom => t.zoom,
+                    Param::Rotation => t.rotation,
+                    _ => t.opacity,
+                }
+            }
+        }
     }
 }

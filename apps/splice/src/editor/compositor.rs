@@ -3,7 +3,8 @@
 
 use super::Editor;
 use egui::{Color32, ColorImage, Mesh, Painter, Pos2, Rect, TextureHandle, TextureId, TextureOptions, Vec2};
-use splice_core::{Clip, MediaInfo, TrackKind};
+use splice_core::geom::{clip_picture, resolve, Affine, DrawPoly, Picture, Piece, Src};
+use splice_core::{Clip, Layer, MediaInfo, TrackKind, Transform};
 use splice_media::VideoFrame;
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -36,55 +37,87 @@ impl LayerTextures {
     }
 }
 
-/// Screen-space corners of a clip's picture inside `canvas`.
-pub fn clip_quad(clip: &Clip, info: &MediaInfo, tl_w: f32, tl_h: f32, canvas: Rect) -> [Pos2; 4] {
-    let (w, h) = (info.width.max(1) as f32, info.height.max(1) as f32);
-    let fit = (tl_w / w).min(tl_h / h);
+/// Screen-space corners of a picture with transform `t` inside `canvas`.
+pub fn clip_quad(t: &Transform, info: &MediaInfo, tl_w: f32, tl_h: f32, canvas: Rect) -> [Pos2; 4] {
+    let pic = Picture::new(t, info, (tl_w, tl_h), 1.0);
     let s = canvas.width() / tl_w;
-    let t = &clip.transform;
-    let half = Vec2::new(w * fit * t.zoom * s * 0.5, h * fit * t.zoom * s * 0.5);
-    let center = canvas.center() + Vec2::new(t.x * s, -t.y * s);
-    let rot = egui::emath::Rot2::from_angle(t.rotation.to_radians());
-    [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)].map(|(sx, sy)| center + rot * Vec2::new(sx * half.x, sy * half.y))
+    [[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]].map(|uv| {
+        let p = pic.to_frame.apply(uv);
+        canvas.min + Vec2::new(p[0] * s, p[1] * s)
+    })
 }
 
-fn quad_mesh(tex: TextureId, corners: [Pos2; 4], flip: (bool, bool), tint: Color32) -> Mesh {
-    let (u0, u1) = if flip.0 { (1.0, 0.0) } else { (0.0, 1.0) };
-    let (v0, v1) = if flip.1 { (1.0, 0.0) } else { (0.0, 1.0) };
-    let uvs = [Pos2::new(u0, v0), Pos2::new(u1, v0), Pos2::new(u1, v1), Pos2::new(u0, v1)];
-    let mut mesh = Mesh::with_texture(tex);
-    for (p, uv) in corners.iter().zip(uvs) {
-        mesh.vertices.push(egui::epaint::Vertex { pos: *p, uv, color: tint });
+/// Turns resolved polygons into one egui mesh each.
+pub fn poly_mesh(poly: &DrawPoly, tex: Option<TextureId>, canvas: Rect, scale: f32) -> Mesh {
+    let tint = match poly.src {
+        Src::Color(c) => Color32::from_rgb((c[0] * 255.0) as u8, (c[1] * 255.0) as u8, (c[2] * 255.0) as u8),
+        _ => Color32::WHITE,
     }
-    mesh.add_triangle(0, 1, 2);
-    mesh.add_triangle(0, 2, 3);
+    .gamma_multiply(poly.alpha);
+    let mut mesh = match tex {
+        Some(t) => Mesh::with_texture(t),
+        None => Mesh::default(),
+    };
+    for (p, uv) in poly.pts.iter().zip(&poly.uv) {
+        let pos = canvas.min + Vec2::new(p[0] * scale, p[1] * scale);
+        mesh.vertices.push(egui::epaint::Vertex { pos, uv: Pos2::new(uv[0], uv[1]), color: tint });
+    }
+    for i in 1..poly.pts.len().saturating_sub(1) as u32 {
+        mesh.add_triangle(0, i, i + 1);
+    }
     mesh
 }
 
-/// Paints all layers at the playhead. Returns `true` if every layer showed
-/// its exact frame (false = a frame was late and a neighbour was held).
+/// Texture for `clip` at timeline frame `f` (cache, else filmstrip, else none).
+fn clip_texture(e: &mut Editor, ctx: &egui::Context, clip: &Clip, info: &MediaInfo, f: i64, slot: &str) -> (Option<TextureId>, bool) {
+    let tl_rate = e.project.timeline.rate;
+    let mf = e.engine.media_frame_index(info, clip.source_frame(f));
+    let exact = e.engine.has_frame(clip.media, mf);
+    let tex = match e.engine.video_frame(clip.media, mf) {
+        Some(frame) => Some(e.layers.upload(ctx, slot, &frame)),
+        None => e.assets.get(clip.media).and_then(|a| a.strip_at(tl_rate.frame_to_secs(clip.source_frame(f).max(0)))).map(|t| t.id()),
+    };
+    (tex, exact)
+}
+
+/// Paints all layers at the playhead, transitions and keyframes included.
+/// Returns `true` if every layer showed its exact frame (false = a frame was
+/// late and a neighbour was held).
 pub fn paint_program(e: &mut Editor, ctx: &egui::Context, painter: &Painter, canvas: Rect) -> bool {
     let tl = e.project.timeline.clone();
     let f = e.engine.playhead();
     let ff = e.engine.playhead_f64();
+    let size = (tl.width as f32, tl.height as f32);
+    let scale = canvas.width() / size.0;
     let mut exact = true;
     for (slot, track) in tl.tracks_of(TrackKind::Video).enumerate() {
         if !track.enabled {
             continue;
         }
-        let Some(clip) = tl.clip_at(track.id, f).filter(|c| c.enabled) else { continue };
-        let Some(info) = e.project.media(clip.media).filter(|m| m.has_video()) else { continue };
-        let mf = e.engine.media_frame_index(info, clip.source_frame(f));
-        exact &= e.engine.has_frame(clip.media, mf);
-        let tex = match e.engine.video_frame(clip.media, mf) {
-            Some(frame) => Some(e.layers.upload(ctx, &format!("p{slot}"), &frame)),
-            None => e.assets.get(clip.media).and_then(|a| a.strip_at(tl.rate.frame_to_secs(clip.source_frame(f)))).map(|t| t.id()),
+        let (pieces, a, b) = match tl.layer_at(track.id, ff) {
+            Some(Layer::Clip(c)) => (vec![Piece { src: Src::A, clip: None, m: Affine::IDENTITY, alpha: 1.0 }], Some(c), None),
+            Some(Layer::Mix { a, b, kind, t }) => (splice_core::shapes::pieces(kind, t, size.0, size.1), a, Some(b)),
+            None => continue,
         };
-        let Some(tex) = tex else { continue };
-        let alpha = clip.transform.opacity * clip.fade_gain(ff);
-        let corners = clip_quad(clip, info, tl.width as f32, tl.height as f32, canvas);
-        let flip = (clip.transform.flip_h, clip.transform.flip_v);
-        painter.add(quad_mesh(tex, corners, flip, Color32::WHITE.gamma_multiply(alpha)));
+        let mut layer = |c: Option<&Clip>, role: &str| -> Option<(Picture, Option<TextureId>)> {
+            let c = c?;
+            let info = e.project.media(c.media).filter(|m| m.has_video())?.clone();
+            let (tex, ok) = clip_texture(e, ctx, c, &info, f, &format!("p{slot}{role}"));
+            exact &= ok;
+            Some((clip_picture(c, &info, size, ff), tex))
+        };
+        let pa = layer(a, "a");
+        let pb = layer(b, "b");
+        for poly in resolve(&pieces, pa.as_ref().map(|p| &p.0), pb.as_ref().map(|p| &p.0), size) {
+            let tex = match poly.src {
+                Src::A => pa.as_ref().and_then(|p| p.1),
+                Src::B => pb.as_ref().and_then(|p| p.1),
+                Src::Color(_) => None,
+            };
+            if tex.is_some() || matches!(poly.src, Src::Color(_)) {
+                painter.add(poly_mesh(&poly, tex, canvas, scale));
+            }
+        }
     }
     exact
 }

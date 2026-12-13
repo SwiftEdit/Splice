@@ -250,7 +250,10 @@ fn transform_overlay(e: &mut Editor, ui: &mut Ui, canvas: Rect) {
         return;
     }
     let Some(info) = e.project.media(clip.media).cloned() else { return };
-    let q = compositor::clip_quad(&clip, &info, tl.width as f32, tl.height as f32, canvas);
+    // Keyframed clips are shown (and moved) where they are at the playhead.
+    let local = e.engine.playhead_f64() - clip.start as f64;
+    let cur = clip.transform_at(local);
+    let q = compositor::clip_quad(&cur, &info, tl.width as f32, tl.height as f32, canvas);
     let stroke = Stroke::new(1.2, theme::SELECT);
     let p = ui.painter().with_clip_rect(canvas.expand(2.0));
     for i in 0..4 {
@@ -262,12 +265,12 @@ fn transform_overlay(e: &mut Editor, ui: &mut Ui, canvas: Rect) {
     let key = ui.scope_id().with("xform-start");
     if resp.drag_started() {
         // Remember where the drag began so snapping works on the raw position.
-        ui.data_mut(|d| d.insert_temp(key, [clip.transform.x, clip.transform.y, 0.0, 0.0]));
+        ui.data_mut(|d| d.insert_temp(key, [cur.x, cur.y, 0.0, 0.0]));
     }
     if resp.dragged() {
         let s = tl.width as f32 / canvas.width();
         let d = resp.drag_delta();
-        let mut st: [f32; 4] = ui.data(|m| m.get_temp(key)).unwrap_or([clip.transform.x, clip.transform.y, 0.0, 0.0]);
+        let mut st: [f32; 4] = ui.data(|m| m.get_temp(key)).unwrap_or([cur.x, cur.y, 0.0, 0.0]);
         st[2] += d.x * s;
         st[3] -= d.y * s;
         ui.data_mut(|m| m.insert_temp(key, st));
@@ -275,9 +278,7 @@ fn transform_overlay(e: &mut Editor, ui: &mut Ui, canvas: Rect) {
         let free = ui.input(|i| i.modifiers.alt);
         let mut guides = (None, None);
         if e.prefs.viewer_snap && !free {
-            let mut moved = clip.clone();
-            moved.transform.x = x;
-            moved.transform.y = y;
+            let moved = splice_core::Transform { x, y, ..cur };
             let (w, h) = (tl.width as f32, tl.height as f32);
             let frame = Rect::from_min_size(egui::Pos2::ZERO, Vec2::new(w, h));
             let b = Rect::from_points(&compositor::clip_quad(&moved, &info, w, h, frame));
@@ -301,10 +302,11 @@ fn transform_overlay(e: &mut Editor, ui: &mut Ui, canvas: Rect) {
             let sy = canvas.top() + gy * k;
             p.line_segment([egui::pos2(canvas.left(), sy), egui::pos2(canvas.right(), sy)], guide);
         }
+        let at = e.playhead();
         e.edit_live("Move Picture", |tl| {
             if let Some(c) = tl.clip_mut(id) {
-                c.transform.x = x;
-                c.transform.y = y;
+                c.set_param(splice_core::Param::X, at - c.start, x);
+                c.set_param(splice_core::Param::Y, at - c.start, y);
             }
         });
     }

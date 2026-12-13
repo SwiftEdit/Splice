@@ -35,8 +35,25 @@ System Settings > Privacy & Security > Open Anyway.
   presets. 3D panner with height and LFE send, per-channel meters, multichannel
   files automatically get a matching track. Fader and panner moves are
   smoothed, so dragging them during playback does not click.
+- **One audio track per speaker:** a new project (or *Add Track > One Track
+  per Speaker*) can create a mono track for every speaker of the layout; each
+  track plays only on its own channel.
+- **Transitions:** 47 transitions between clips in five groups (Dissolves,
+  Wipes, Slides, Shapes, Zoom & Spin), with an animated preview in the
+  Effects Library. Drop one on a cut and set its length and curve in the
+  Inspector; the preview and the render show the same picture.
+- **Keyframes and easing curves:** Zoom, position, rotation, opacity and
+  volume can be animated with keyframes. Every keyframe, fade and transition
+  has a curve: Linear, Ease In, Ease Out, Smooth, Strong, Overshoot, Bounce,
+  Elastic or your own curve with two handles. 15 ready-made animations
+  (Fade In, Pop In, Slide In, Drop In, Slow Zoom ...).
+- **Smooth scrubbing:** dragging the playhead plays the sound like a tape,
+  without stutter, also while playback is running.
+- **Settings:** a sidebar with General, Interface, Timeline, Viewer,
+  Playback, Audio and Keyboard: interface scale, track heights, autosave,
+  cache size, lookahead, scrub audio and more.
 - **Viewer snapping:** pictures snap to the centre lines and frame edges
-  while you move them (File > Settings, hold Alt to move freely).
+  while you move them (Settings > Viewer, hold Alt to move freely).
 - **Save Project with Media:** copies every video and audio file into the
   project folder, so the whole project opens on another computer.
 - **New project dialog:** format (16:9, 9:16, 1:1, 4:5, 4:3, 17:9, 21:9),
@@ -57,6 +74,7 @@ System Settings > Privacy & Security > Open Anyway.
 | ![New project](docs/screenshots/03-new-project.png) | ![Surround panner](docs/screenshots/05-surround-panner.png) |
 | ![Audio](docs/screenshots/06-audio-page.png) | ![Speaker layout](docs/screenshots/08-speaker-layout.png) |
 | ![Deliver](docs/screenshots/07-deliver.png) | ![Media page](docs/screenshots/10-media-page.png) |
+| ![Transitions](docs/screenshots/11-transitions.png) | ![Keyframes](docs/screenshots/12-keyframes.png) |
 | ![Settings](docs/screenshots/09-settings.png) | ![Setup](docs/screenshots/setup-1-welcome.png) |
 
 More in [`docs/screenshots`](docs/screenshots).

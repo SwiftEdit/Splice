@@ -54,6 +54,8 @@ impl Timeline {
                 tail.duration = c.end() - end;
                 tail.start = end;
                 tail.fade_in = 0;
+                tail.anim.shift(-(end - c.start));
+                tail.transition = None;
                 added.push(tail);
                 c.duration = start - c.start;
                 c.fade_out = 0;
@@ -61,6 +63,7 @@ impl Timeline {
                 c.duration = start - c.start;
             } else {
                 let cut = end - c.start;
+                c.anim.shift(-cut);
                 c.source_in += cut;
                 c.duration -= cut;
                 c.start = end;
@@ -109,6 +112,7 @@ impl Timeline {
         }
         if let Some(c) = self.clip_mut(id) {
             c.start = s;
+            c.anim.shift(-delta);
             c.source_in += delta;
             c.duration -= delta;
         }
@@ -150,6 +154,8 @@ impl Timeline {
             right.source_in += frame - c.start;
             right.duration = c.end() - frame;
             right.fade_in = 0;
+            right.anim.shift(-(frame - c.start));
+            right.transition = None;
             right.link = c.link.map(|l| *new_links.entry(l).or_insert_with(next_id));
             if let Some(left) = self.clip_mut(id) {
                 left.duration = frame - left.start;

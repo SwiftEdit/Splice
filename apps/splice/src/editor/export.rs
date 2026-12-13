@@ -1,14 +1,12 @@
-//! Timeline render: translates the timeline into one FFmpeg filter graph
-//! (video layers with transforms/fades + the full surround mix).
+//! Export settings, presets and the FFmpeg side of a render: the surround
+//! mix as one filter graph and the encoder arguments. The picture itself is
+//! drawn in Rust (see `render`).
 
 use splice_core::track::db_to_gain;
-use splice_core::{ChannelLayout, MediaId, MediaKind, PanMatrix, Project, SurroundPan, Timeline, TrackKind};
+use splice_core::{ChannelLayout, Ease, MediaId, PanMatrix, Param, Project, SurroundPan, Timeline, TrackKind};
 use std::collections::HashMap;
 use std::fmt::Write as _;
-use std::io::{BufRead, BufReader};
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex};
 
 pub struct Preset {
     pub name: &'static str,
@@ -119,8 +117,9 @@ fn pan_expr(out: ChannelLayout, m: &[Vec<f32>]) -> String {
     s
 }
 
-/// Builds the FFmpeg arguments for rendering `tl`.
-pub fn build_args(project: &Project, s: &ExportSettings) -> Result<Vec<String>, String> {
+/// FFmpeg inputs and filter graph for the surround mix (`[aout]`). Input
+/// numbers start at `first_input` (the rendered picture is input 0).
+pub fn audio_graph(project: &Project, s: &ExportSettings, first_input: usize) -> Result<(Vec<String>, String), String> {
     let tl: &Timeline = &project.timeline;
     let dur = tl.rate.frame_to_secs(tl.duration());
     if dur <= 0.0 {
@@ -135,59 +134,12 @@ pub fn build_args(project: &Project, s: &ExportSettings) -> Result<Vec<String>, 
             return Some(*i);
         }
         let info = project.media(m)?;
-        if info.kind == MediaKind::Image {
-            inputs.extend(["-loop".into(), "1".into(), "-framerate".into(), format!("{fps}")]);
-        }
         inputs.extend(["-i".into(), info.path.to_string_lossy().to_string()]);
-        let i = index.len();
+        let i = first_input + index.len();
         index.insert(m, i);
         Some(i)
     };
-    let (w, h) = (s.width as f32, s.height as f32);
-    let sx = w / tl.width as f32;
-    let mut g = format!("color=c=black:s={}x{}:r={fps}:d={dur:.4},format=rgba[base0];", s.width, s.height);
-    let mut base = 0;
-    for track in tl.tracks_of(TrackKind::Video).filter(|t| t.enabled) {
-        for c in tl.clips_on(track.id).filter(|c| c.enabled) {
-            let Some(info) = project.media(c.media).filter(|m| m.has_video()) else { continue };
-            let Some(i) = input_of(c.media, &mut inputs) else { continue };
-            let t = &c.transform;
-            let fit = (w / info.width as f32).min(h / info.height as f32) * t.zoom;
-            let (cw, ch) = (((info.width as f32 * fit) as u32 / 2 * 2).max(2), ((info.height as f32 * fit) as u32 / 2 * 2).max(2));
-            let (start, len) = (secs(c.start), secs(c.duration));
-            let src = if info.kind == MediaKind::Image { 0.0 } else { secs(c.source_in) };
-            let _ = write!(g, "[{i}:v]trim=start={src:.4}:duration={len:.4},setpts=PTS-STARTPTS,fps={fps},scale={cw}:{ch},format=rgba");
-            if t.flip_h {
-                g.push_str(",hflip");
-            }
-            if t.flip_v {
-                g.push_str(",vflip");
-            }
-            if t.rotation != 0.0 {
-                let a = t.rotation.to_radians();
-                let _ = write!(g, ",rotate={a:.5}:c=none:ow=rotw({a:.5}):oh=roth({a:.5})");
-            }
-            if t.opacity < 1.0 {
-                let _ = write!(g, ",colorchannelmixer=aa={:.4}", t.opacity);
-            }
-            if c.fade_in > 0 {
-                let _ = write!(g, ",fade=t=in:st=0:d={:.4}:alpha=1", secs(c.fade_in));
-            }
-            if c.fade_out > 0 {
-                let _ = write!(g, ",fade=t=out:st={:.4}:d={:.4}:alpha=1", len - secs(c.fade_out), secs(c.fade_out));
-            }
-            let _ = write!(g, ",setpts=PTS+{start:.4}/TB[v{base}];");
-            let (x, y) = (t.x * sx, t.y * sx);
-            let _ = write!(
-                g,
-                "[base{base}][v{base}]overlay=x=(W-w)/2+{x:.2}:y=(H-h)/2-{y:.2}:eof_action=pass:enable='between(t,{start:.4},{:.4})'[base{}];",
-                start + len,
-                base + 1
-            );
-            base += 1;
-        }
-    }
-    let _ = write!(g, "[base{base}]format=yuv420p[vout];");
+    let mut g = String::new();
     // ---- audio ----
     let master = tl.master_layout;
     let solo = tl.any_solo();
@@ -200,26 +152,45 @@ pub fn build_args(project: &Project, s: &ExportSettings) -> Result<Vec<String>, 
             let Some(i) = input_of(c.media, &mut inputs) else { continue };
             let src_layout = info.audio_layout();
             let cm = track.clip_matrix(src_layout, bus, &c.audio.pan);
-            let gain = db_to_gain(c.audio.gain_db) * db_to_gain(track.gain_db);
+            let gain = if c.anim.is_animated(Param::Volume) { 1.0 } else { db_to_gain(c.audio.gain_db) } * db_to_gain(track.gain_db);
             let m: Vec<Vec<f32>> = (0..master.channels())
                 .map(|d| (0..src_layout.channels()).map(|sc| (0..bus.channels()).map(|b| tm.get(d, b) * cm.get(b, sc)).sum::<f32>() * gain).collect())
                 .collect();
-            let (start, len) = (secs(c.start), secs(c.duration));
+            // Transitions extend the clip past its cut and crossfade it.
+            let (r0, r1) = tl.play_range(c);
+            let src0 = c.source_frame(r0);
+            let pad = (-src0).max(0);
+            let (start, len) = (secs(r0), secs(r1 - r0));
             let n = streams.len();
             let _ = write!(
                 g,
-                "[{i}:a]atrim=start={:.4}:duration={len:.4},asetpts=PTS-STARTPTS,aresample=48000,aformat=channel_layouts={},{}",
-                secs(c.source_in),
+                "[{i}:a]atrim=start={:.4}:duration={:.4},asetpts=PTS-STARTPTS,aresample=48000,aformat=channel_layouts={},{}",
+                secs(src0.max(0)),
+                secs(r1 - r0 - pad),
                 ff_layout(src_layout),
                 pan_expr(master, &m)
             );
+            if pad > 0 {
+                let _ = write!(g, ",adelay={}:all=1", (secs(pad) * 1000.0).round() as i64);
+            }
+            let head = secs(c.start - r0);
             if c.fade_in > 0 {
-                let _ = write!(g, ",afade=t=in:st=0:d={:.4}", secs(c.fade_in));
+                let _ = write!(g, ",afade=t=in:st={head:.4}:d={:.4}:curve={}", secs(c.fade_in), afade_curve(c.fade_in_ease));
             }
             if c.fade_out > 0 {
-                let _ = write!(g, ",afade=t=out:st={:.4}:d={:.4}", len - secs(c.fade_out), secs(c.fade_out));
+                let _ = write!(g, ",afade=t=out:st={:.4}:d={:.4}:curve={}", head + secs(c.duration - c.fade_out), secs(c.fade_out), afade_curve(c.fade_out_ease));
             }
-            let _ = write!(g, ",adelay={}:all=1[a{n}];", (start * 1000.0).round() as i64);
+            let xf = tl.crossfade(c);
+            if let Some((w0, d)) = xf.fade_in {
+                let _ = write!(g, ",afade=t=in:st={:.4}:d={:.4}:curve=qsin", (w0 - r0 as f64) / fps, d / fps);
+            }
+            if let Some((w0, d)) = xf.fade_out {
+                let _ = write!(g, ",afade=t=out:st={:.4}:d={:.4}:curve=qsin", (w0 - r0 as f64) / fps, d / fps);
+            }
+            if let Some(expr) = volume_expr(c, r0, fps) {
+                let _ = write!(g, ",volume='{expr}':eval=frame");
+            }
+            let _ = write!(g, ",apad,atrim=0:{len:.4},adelay={}:all=1[a{n}];", (start * 1000.0).round() as i64);
             streams.push(format!("[a{n}]"));
         }
     }
@@ -238,9 +209,12 @@ pub fn build_args(project: &Project, s: &ExportSettings) -> Result<Vec<String>, 
             pan_expr(out_layout, &fold_m)
         );
     }
-    let mut args: Vec<String> = ["-hide_banner", "-y", "-nostdin", "-progress", "pipe:1", "-loglevel", "error"].map(String::from).to_vec();
-    args.extend(inputs);
-    args.extend(["-filter_complex".into(), g, "-map".into(), "[vout]".into(), "-map".into(), "[aout]".into()]);
+    Ok((inputs, g))
+}
+
+/// Encoder settings and output file.
+pub fn encoder_args(s: &ExportSettings, fps: f64, frames: i64) -> Vec<String> {
+    let mut args = Vec::new();
     let encoder = super::encoders::effective(&s.video_codec);
     args.extend(["-r".into(), format!("{fps}"), "-c:v".into(), encoder.clone()]);
     match encoder.as_str() {
@@ -255,61 +229,36 @@ pub fn build_args(project: &Project, s: &ExportSettings) -> Result<Vec<String>, 
     if container == "mp4" {
         args.extend(["-movflags".into(), "+faststart".into()]);
     }
-    args.extend(["-t".into(), format!("{dur:.4}"), s.output_path().to_string_lossy().to_string()]);
-    Ok(args)
+    args.extend(["-frames:v".into(), frames.to_string(), s.output_path().to_string_lossy().to_string()]);
+    args
 }
 
-pub struct ExportJob {
-    state: Arc<Mutex<(f32, String)>>,
-    done: Arc<AtomicBool>,
-}
-
-impl ExportJob {
-    pub fn progress(&self) -> (f32, String) {
-        self.state.lock().unwrap().clone()
-    }
-
-    pub fn finished(&self) -> bool {
-        self.done.load(Ordering::Relaxed)
+/// Closest FFmpeg fade curve for an easing curve.
+fn afade_curve(e: Ease) -> &'static str {
+    match e {
+        Ease::Linear => "tri",
+        Ease::In => "cub",
+        Ease::Out => "par",
+        _ => "hsin",
     }
 }
 
-pub fn start(project: &Project, s: &ExportSettings) -> Result<ExportJob, String> {
-    let args = build_args(project, s)?;
-    let ffmpeg = splice_media::ffmpeg::ffmpeg_path().ok_or("FFmpeg not found")?.clone();
-    let _ = std::fs::create_dir_all(&s.folder);
-    let total = project.timeline.rate.frame_to_secs(project.timeline.duration());
-    let out = s.output_path();
-    let state = Arc::new(Mutex::new((0.0, "Starting…".to_string())));
-    let done = Arc::new(AtomicBool::new(false));
-    let (st, dn) = (state.clone(), done.clone());
-    std::thread::spawn(move || {
-        let child = std::process::Command::new(ffmpeg).args(&args).stdout(std::process::Stdio::piped()).stderr(std::process::Stdio::piped()).spawn();
-        let mut child = match child {
-            Ok(c) => c,
-            Err(e) => {
-                *st.lock().unwrap() = (0.0, format!("Failed: {e}"));
-                dn.store(true, Ordering::Relaxed);
-                return;
-            }
-        };
-        for line in BufReader::new(child.stdout.take().unwrap()).lines().map_while(Result::ok) {
-            if let Some(us) = line.strip_prefix("out_time_us=").and_then(|v| v.parse::<f64>().ok()) {
-                let p = (us / 1e6 / total).clamp(0.0, 1.0) as f32;
-                *st.lock().unwrap() = (p, format!("Rendering… {:.0} %", p * 100.0));
-            }
-        }
-        let mut err = String::new();
-        if let Some(mut e) = child.stderr.take() {
-            let _ = std::io::Read::read_to_string(&mut e, &mut err);
-        }
-        let ok = child.wait().map(|s| s.success()).unwrap_or(false);
-        *st.lock().unwrap() = if ok {
-            (1.0, format!("Done: {}", out.display()))
-        } else {
-            (0.0, format!("Render failed: {}", err.lines().last().unwrap_or("unknown error")))
-        };
-        dn.store(true, Ordering::Relaxed);
-    });
-    Ok(ExportJob { state, done })
+/// Volume keyframes as a per-frame FFmpeg expression (t = 0 at `r0`).
+/// The curve is sampled, so eased segments match the preview closely.
+fn volume_expr(c: &splice_core::Clip, r0: i64, fps: f64) -> Option<String> {
+    let keys = c.anim.keys(Param::Volume);
+    let (first, last) = (keys.first()?, keys.last()?);
+    let off = (c.start - r0) as f64;
+    let at = |local: f64| db_to_gain(c.gain_db_at(local));
+    let t = |local: f64| (local + off) / fps;
+    let mut terms = vec![format!("lt(t,{:.4})*{:.5}", t(first.frame as f64), at(first.frame as f64))];
+    let span = (last.frame - first.frame).max(1) as f64;
+    let n = ((span / 2.0).ceil() as usize).clamp(1, 240);
+    for k in 0..n {
+        let (l0, l1) = (first.frame as f64 + span * k as f64 / n as f64, first.frame as f64 + span * (k + 1) as f64 / n as f64);
+        let (v0, v1) = (at(l0), at(l1));
+        terms.push(format!("gte(t,{:.4})*lt(t,{:.4})*({v0:.5}+{:.5}*(t-{:.4}))", t(l0), t(l1), (v1 - v0) / (t(l1) - t(l0)) as f32, t(l0)));
+    }
+    terms.push(format!("gte(t,{:.4})*{:.5}", t(last.frame as f64), at(last.frame as f64)));
+    Some(terms.join("+"))
 }

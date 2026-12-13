@@ -73,11 +73,15 @@ impl Mixer {
             let mut peaks = vec![0.0f32; tc];
             let tg = db_to_gain(track.gain_db);
             for clip in tl.clips_on(track.id).filter(|c| c.enabled && !c.audio.muted) {
-                let cs = rate.frame_to_sample(clip.start) as f64;
-                let ce = rate.frame_to_sample(clip.end()) as f64;
-                if ce <= lo || cs >= hi {
+                // Transitions extend a clip past its cut (crossfade).
+                let (r0, r1) = tl.play_range(clip);
+                let (ps, pe) = (rate.frame_to_sample(r0) as f64, rate.frame_to_sample(r1) as f64);
+                if pe <= lo || ps >= hi {
                     continue;
                 }
+                let cs = rate.frame_to_sample(clip.start) as f64;
+                let xfade = tl.crossfade(clip);
+                let animated = clip.anim.is_animated(splice_core::Param::Volume);
                 let Some(entry) = media.get(&clip.media) else { continue };
                 let Some(buf) = entry.audio.as_ref() else { continue };
                 let src_layout = ChannelLayout::from_channels(buf.channels);
@@ -97,11 +101,15 @@ impl Mixer {
                 let passes = [(&self.motion.pos, &self.motion.weight, true), (&self.motion.old_pos, &self.motion.old_weight, false)];
                 for (pos, weight, main) in passes {
                     for (i, (&t, &wt)) in pos.iter().zip(weight.iter()).enumerate() {
-                        if t < cs || t >= ce || wt <= 0.0 {
+                        if t < ps || t >= pe || wt <= 0.0 {
                             continue;
                         }
-                        let src = t - cs + src_off;
-                        let g = clip.fade_gain(t * frames_per_sample) * wt;
+                        let src = (t - cs + src_off).max(0.0);
+                        let f = t * frames_per_sample;
+                        let mut g = clip.fade_gain(f) * xfade.gain(f) * wt;
+                        if animated {
+                            g *= db_to_gain(clip.gain_db_at(f - clip.start as f64)) / gain.max(1e-6);
+                        }
                         let si = src as usize;
                         let fr = (src - si as f64) as f32;
                         for (sc, v) in sample.iter_mut().enumerate().take(nch) {

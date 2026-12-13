@@ -265,6 +265,7 @@ fn paint_rows(e: &Editor, ui: &Ui, g: &Geometry, rows: &[Row], tl: &Timeline, fx
             };
             clips::paint(&p, c, cr, row.kind, e.project.media(c.media), e.assets.get(c.media), e.tl_view.ppf, tl.rate, style);
         }
+        paint_transitions(e, &p, g, tl, row.track, r);
         if locked {
             p.rect_filled(r, CornerRadius::ZERO, Color32::from_black_alpha(60));
         }
@@ -290,8 +291,11 @@ fn context_menu(e: &mut Editor, ui: &mut Ui) {
         e.delete_selection(true);
     }
     ui.separator();
-    if ui.button(format!("{}  Cross Dissolve (1 s)", icons::TRANSITION)).clicked() {
-        effects::apply(e, Effect::FadeInOut, &[id], None);
+    if ui.button(format!("{}  Cross Dissolve In (1 s)", icons::TRANSITION)).clicked() {
+        effects::apply(e, Effect::Transition(splice_core::TransitionKind::CrossDissolve), &[id], None);
+    }
+    if clip.transition.is_some() && ui.button(format!("{}  Remove Transition", icons::CLOSE)).clicked() {
+        super::super::inspector_video::set_transition(e, id, None);
     }
     if clip.fade_in > 0 || clip.fade_out > 0 {
         if ui.button(format!("{}  Remove Fades", icons::CLOSE)).clicked() {
@@ -367,10 +371,24 @@ fn drop_targets(e: &mut Editor, ui: &mut Ui, g: &Geometry, rows: &[Row], resp: &
             Effect::Generate(_) => effects::apply(e, fx, &[], Some((row_idx.map(|i| rows[i].track), frame))),
             _ => {
                 if let Some(hit) = hit_test(e, rows, g, pos) {
-                    effects::apply(e, fx, &[hit.clip], None);
+                    effects::apply(e, fx, &[hit.clip], Some((None, frame)));
                     e.selection = vec![hit.clip];
                 }
             }
         }
+    }
+}
+
+/// Transition marks across the cuts: a bar over the overlap with its name.
+fn paint_transitions(e: &Editor, p: &egui::Painter, g: &Geometry, tl: &Timeline, track: splice_core::TrackId, r: Rect) {
+    for c in tl.clips_on(track) {
+        let (Some(tr), Some((w0, w1))) = (c.transition, c.transition_window()) else { continue };
+        let x0 = e.tl_view.x(w0 as f64, g.tracks.left());
+        let x1 = e.tl_view.x(w1 as f64, g.tracks.left()).max(x0 + 8.0);
+        let band = Rect::from_min_max(Pos2::new(x0, r.top() + 3.0), Pos2::new(x1, r.top() + 17.0));
+        p.rect_filled(band, CornerRadius::same(3), theme::ACCENT.linear_multiply(0.85));
+        p.rect_stroke(band, CornerRadius::same(3), Stroke::new(1.0, egui::Color32::from_black_alpha(150)), egui::StrokeKind::Inside);
+        let text = if band.width() > 70.0 { format!("{}  {}", icons::TRANSITION, tr.kind.name()) } else { icons::TRANSITION.to_string() };
+        splice_ui::widgets::text_fit(p, band.center(), egui::Align2::CENTER_CENTER, text, splice_ui::fonts::regular(9.5), egui::Color32::BLACK, band.width() - 4.0);
     }
 }

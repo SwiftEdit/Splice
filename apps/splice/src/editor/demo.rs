@@ -1,5 +1,7 @@
 //! Builds the demo project from the bundled sample media.
 
+use super::effects::{AnimPreset, Effect};
+use splice_core::{Transition, TransitionKind};
 use super::generators::{self, Generator};
 use super::{Editor, InspectorTab};
 use splice_core::{ChannelLayout, MediaId, TrackKind};
@@ -90,9 +92,14 @@ fn assemble(e: &mut Editor) {
     let v3 = e.add_track(TrackKind::Video, ChannelLayout::Stereo);
     if let Some(id) = find(e, "Splice_Lower_Third") {
         e.insert_media(id, Some(v2), s(1.5), Some((0, s(4.5))));
+        let sel = e.selection.clone();
+        super::effects::apply(e, Effect::Animate(AnimPreset::SlideInLeft), &sel, None);
+        super::effects::apply(e, Effect::Animate(AnimPreset::FadeOut), &sel, None);
     }
     if let Some(id) = find(e, "Splice_Title") {
         e.insert_media(id, Some(v3), s(21.0), Some((0, s(4.0))));
+        let sel = e.selection.clone();
+        super::effects::apply(e, Effect::Animate(AnimPreset::PopIn), &sel, None);
     }
     // Voice over (mono), music (stereo) and a 5.1 ambience bed. The 5.1 file
     // automatically gets its own 5.1 track.
@@ -109,9 +116,17 @@ fn assemble(e: &mut Editor) {
     if let Some(id) = find(e, "Rain_Atmos_7.1.4") {
         e.insert_media(id, None, s(12.0), Some((0, s(14.0))));
     }
-    // Soft transitions between the V1 shots.
-    let ids: Vec<_> = e.project.timeline.clips_on(v1).map(|c| c.id).collect();
-    e.set_fades(&ids, Some(s(0.4)), Some(s(0.4)));
+    // Transitions between the V1 shots (their camera audio crossfades).
+    let mut shots: Vec<_> = e.project.timeline.clips_on(v1).map(|c| (c.start, c.id)).collect();
+    shots.sort();
+    if let (Some(first), Some(last)) = (shots.first(), shots.last()) {
+        e.set_fades(&[first.1], Some(s(0.8)), None);
+        e.set_fades(&[last.1], None, Some(s(1.0)));
+    }
+    let kinds = [TransitionKind::CrossDissolve, TransitionKind::PushLeft, TransitionKind::IrisRound];
+    for (i, (_, id)) in shots.iter().skip(1).enumerate() {
+        super::inspector_video::set_transition(e, *id, Some(Transition::new(kinds[i % kinds.len()], s(1.0))));
+    }
     e.edit("Mix", |tl| {
         for t in tl.tracks.iter_mut().filter(|t| t.kind == TrackKind::Audio) {
             t.gain_db = match t.layout {
@@ -166,3 +181,33 @@ pub fn select_surround(e: &mut Editor) {
     e.engine.play();
 }
 
+
+/// Screenshot: a transition selected, the Wipes in the library.
+pub fn show_transition(e: &mut Editor, ctx: &egui::Context) {
+    e.engine.pause();
+    let tl = &e.project.timeline;
+    let clip = tl.clips.iter().find(|c| c.transition.is_some_and(|t| t.kind == TransitionKind::IrisRound)).cloned();
+    if let Some(c) = clip {
+        e.selection = vec![c.id];
+        e.engine.seek(c.start + 3);
+    }
+    e.effects_category = 1;
+    e.inspector_tab = InspectorTab::Video;
+    for (s, open) in [("Transform", false), ("Composite", false), ("Animation", false), ("Fades", false), ("Transition In", true)] {
+        super::inspector::set_section_open(ctx, s, open);
+    }
+}
+
+/// Screenshot: the title's keyframes and their curve, the animations list.
+pub fn show_keyframes(e: &mut Editor, ctx: &egui::Context) {
+    let tl = &e.project.timeline;
+    let clip = tl.clips.iter().find(|c| c.name.starts_with("Splice_Title")).cloned();
+    if let Some(c) = clip {
+        e.selection = vec![c.id];
+        e.engine.seek(c.start + 6);
+    }
+    e.effects_category = splice_core::TransitionKind::GROUPS.len();
+    for (s, open) in [("Transform", true), ("Composite", false), ("Animation", true), ("Fades", false), ("Transition In", false)] {
+        super::inspector::set_section_open(ctx, s, open);
+    }
+}

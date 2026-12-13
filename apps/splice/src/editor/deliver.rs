@@ -1,6 +1,7 @@
 //! Deliver page: render the timeline to a file.
 
-use super::export::{self, ExportJob, ExportSettings};
+use super::export::{self, ExportSettings};
+use super::render::{self, ExportJob};
 use super::Editor;
 use egui::{Align2, CornerRadius, Frame, Panel, Slider, Ui, Vec2};
 use splice_core::Project;
@@ -92,10 +93,19 @@ fn settings(e: &mut Editor, ui: &mut Ui) {
     ui.horizontal(|ui| {
         ui.add_space(10.0);
         let busy = e.deliver.job.as_ref().is_some_and(|j| !j.finished());
-        let label = if busy { format!("{}  Rendering…", icons::CLOCK) } else { format!("{}  Render", icons::ROCKET) };
+        if busy {
+            let b = egui::Button::new(egui::RichText::new(format!("{}  Cancel Render", icons::CLOSE)).font(fonts::semibold(13.0))).min_size(Vec2::new(ui.available_width() - 10.0, 36.0));
+            if ui.add(b).clicked() {
+                if let Some(job) = &e.deliver.job {
+                    job.cancel();
+                }
+            }
+            return;
+        }
+        let label = format!("{}  Render", icons::ROCKET);
         let b = egui::Button::new(egui::RichText::new(label).font(fonts::semibold(13.0)).color(egui::Color32::BLACK)).fill(theme::ACCENT).min_size(Vec2::new(ui.available_width() - 10.0, 36.0));
-        if ui.add_enabled(!busy, b).clicked() {
-            match export::start(&e.project, &e.deliver.settings) {
+        if ui.add(b).clicked() {
+            match render::start(&e.project, &e.deliver.settings) {
                 Ok(job) => e.deliver.job = Some(job),
                 Err(err) => e.toast(err),
             }

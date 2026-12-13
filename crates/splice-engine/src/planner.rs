@@ -1,6 +1,6 @@
 use crate::cache::FrameKey;
 use crate::media_store::{media_frame_index, MediaMap};
-use splice_core::{MediaId, Timeline, TrackKind};
+use splice_core::{Layer, MediaId, Timeline, TrackKind};
 use std::collections::HashSet;
 
 /// Frames the viewer will need soon, most urgent first.
@@ -31,16 +31,22 @@ pub struct PlanInput<'a> {
 }
 
 /// Keys for all visible video layers at a timeline frame.
+/// During transitions both clips are needed.
 pub fn keys_at(tl: &Timeline, media: &MediaMap, frame: i64) -> Vec<FrameKey> {
-    tl.tracks_of(TrackKind::Video)
-        .filter(|t| t.enabled)
-        .filter_map(|t| tl.clip_at(t.id, frame))
-        .filter(|c| c.enabled)
-        .filter_map(|c| {
-            let m = media.get(&c.media)?;
-            m.info.has_video().then(|| (c.media, media_frame_index(&m.info, c.source_frame(frame), tl.rate)))
-        })
-        .collect()
+    let mut out = Vec::new();
+    for t in tl.tracks_of(TrackKind::Video).filter(|t| t.enabled) {
+        let clips = match tl.layer_at(t.id, frame as f64) {
+            Some(Layer::Clip(c)) => [Some(c), None],
+            Some(Layer::Mix { a, b, .. }) => [Some(b), a],
+            None => continue,
+        };
+        for c in clips.into_iter().flatten() {
+            if let Some(m) = media.get(&c.media).filter(|m| m.info.has_video()) {
+                out.push((c.media, media_frame_index(&m.info, c.source_frame(frame), tl.rate)));
+            }
+        }
+    }
+    out
 }
 
 pub fn plan(input: &PlanInput) -> Plan {

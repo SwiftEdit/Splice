@@ -1,20 +1,65 @@
-//! Effects library: transitions, titles, generators and presets.
-//! Drag an item onto a clip (or an empty spot for titles/generators).
+//! Effects library: transitions, animations, titles, generators, effects.
+//! Drag an item onto a clip (transitions: onto a cut), or double-click to
+//! apply it to the selection. Transitions and animations preview themselves
+//! when the mouse is over them.
 
 use super::generators::Generator;
 use super::Editor;
 use egui::{Align2, CornerRadius, Pos2, Rect, Sense, Ui, Vec2};
-use splice_core::ClipId;
+use splice_core::TransitionKind;
 use splice_ui::{fonts, icons, theme};
+
+pub use super::effects_apply::apply;
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum AnimPreset {
+    FadeIn,
+    ZoomIn,
+    PopIn,
+    SlideInLeft,
+    SlideInRight,
+    RiseUp,
+    SpinIn,
+    BounceIn,
+    FadeOut,
+    ZoomOut,
+    SlideOutLeft,
+    SlideOutRight,
+    DropOut,
+    KenBurnsIn,
+    KenBurnsOut,
+}
+
+impl AnimPreset {
+    const ALL: [(AnimPreset, &'static str, &'static str); 15] = [
+        (AnimPreset::FadeIn, "Fade In", "Smoothly from transparent"),
+        (AnimPreset::ZoomIn, "Zoom In", "Grows in while fading in"),
+        (AnimPreset::PopIn, "Pop In", "Grows from nothing and overshoots"),
+        (AnimPreset::SlideInLeft, "Slide In from Left", "Enters from the left edge"),
+        (AnimPreset::SlideInRight, "Slide In from Right", "Enters from the right edge"),
+        (AnimPreset::RiseUp, "Rise Up", "Moves up into place and fades in"),
+        (AnimPreset::SpinIn, "Spin In", "Turns and grows into place"),
+        (AnimPreset::BounceIn, "Drop In", "Falls into place and bounces"),
+        (AnimPreset::FadeOut, "Fade Out", "Smoothly to transparent"),
+        (AnimPreset::ZoomOut, "Zoom Out", "Shrinks while fading out"),
+        (AnimPreset::SlideOutLeft, "Slide Out to Left", "Leaves over the left edge"),
+        (AnimPreset::SlideOutRight, "Slide Out to Right", "Leaves over the right edge"),
+        (AnimPreset::DropOut, "Sink Out", "Moves down and fades out"),
+        (AnimPreset::KenBurnsIn, "Slow Zoom In", "Zooms in gently over the whole clip"),
+        (AnimPreset::KenBurnsOut, "Slow Zoom Out", "Zooms out gently over the whole clip"),
+    ];
+
+    pub fn name(self) -> &'static str {
+        Self::ALL.iter().find(|a| a.0 == self).map(|a| a.1).unwrap_or("Animation")
+    }
+}
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Effect {
-    FadeInOut,
-    FadeIn,
-    FadeOut,
-    AudioFadeInOut,
-    AudioFadeIn,
-    AudioFadeOut,
+    Transition(TransitionKind),
+    Animate(AnimPreset),
+    /// Audio fade (in, out).
+    AudioFade(bool, bool),
     Generate(Generator),
     PictureInPicture,
     FlipH,
@@ -28,20 +73,22 @@ pub enum Effect {
 #[derive(Clone, Copy, Debug)]
 pub struct DragEffect(pub Effect);
 
-const CATEGORIES: [(&str, &str); 6] = [
-    (icons::TRANSITION, "Video Transitions"),
-    (icons::WAVE, "Audio Transitions"),
-    (icons::TITLE, "Titles"),
-    (icons::SPARKLES, "Generators"),
-    (icons::WAND, "Video Effects"),
-    (icons::SPEAKER, "Surround FX"),
-];
+/// Sidebar: the five transition groups first, then the rest.
+fn categories() -> Vec<(&'static str, &'static str)> {
+    let mut v: Vec<_> = TransitionKind::GROUPS.iter().map(|(g, _)| (icons::TRANSITION, *g)).collect();
+    v.extend([(icons::KEYFRAMES, "Animations"), (icons::WAVE, "Audio Fades"), (icons::TITLE, "Titles"), (icons::SPARKLES, "Generators"), (icons::WAND, "Video Effects"), (icons::SPEAKER, "Surround FX")]);
+    v
+}
 
 fn items(cat: usize) -> Vec<(Effect, &'static str, &'static str)> {
     use Effect::*;
-    match cat {
-        0 => vec![(FadeInOut, "Cross Dissolve", "Fade the clip in and out (1 s)"), (FadeIn, "Fade In", "Fade from black"), (FadeOut, "Fade Out", "Fade to black"), (FadeInOut, "Dip to Black", "Dip in and out")],
-        1 => vec![(AudioFadeInOut, "Cross Fade +3 dB", "Audio fade in and out"), (AudioFadeIn, "Audio Fade In", "Ramp up from silence"), (AudioFadeOut, "Audio Fade Out", "Ramp down to silence")],
+    let groups = TransitionKind::GROUPS;
+    if let Some((_, kinds)) = groups.get(cat) {
+        return kinds.iter().map(|k| (Transition(*k), k.name(), k.description())).collect();
+    }
+    match cat - groups.len() {
+        0 => AnimPreset::ALL.iter().map(|(a, n, d)| (Animate(*a), *n, *d)).collect(),
+        1 => vec![(AudioFade(true, true), "Fade In and Out", "Smooth fade at both ends (1 s)"), (AudioFade(true, false), "Fade In", "Smooth fade from silence"), (AudioFade(false, true), "Fade Out", "Smooth fade to silence")],
         2 => vec![(Generate(Generator::Title), "Title", "Centered title"), (Generate(Generator::LowerThird), "Lower Third", "Name bar with accent")],
         3 => vec![(Generate(Generator::SolidColor), "Solid Color", "Full-frame color"), (Generate(Generator::Bars), "SMPTE Color Bars", "Reference bars")],
         4 => vec![(PictureInPicture, "Picture in Picture", "Scale to 35 % top-right"), (FlipH, "Flip Horizontal", "Mirror the image"), (FlipV, "Flip Vertical", "Upside down"), (HalfOpacity, "Opacity 50 %", "Blend with layers below")],
@@ -60,122 +107,73 @@ pub fn show(e: &mut Editor, ui: &mut Ui) {
     let body = Rect::from_min_max(Pos2::new(full.left(), header.bottom()), full.max);
     let side = Rect::from_min_size(body.min, Vec2::new(150.0, body.height()));
     ui.painter().rect_filled(side, CornerRadius::ZERO, theme::BG);
+    let cats = categories();
+    e.effects_category = e.effects_category.min(cats.len() - 1);
     ui.scope_builder(egui::UiBuilder::new().max_rect(side.shrink2(Vec2::new(6.0, 8.0))), |ui| {
-        ui.label(egui::RichText::new("TOOLBOX").font(fonts::semibold(10.0)).color(theme::TEXT_FAINT));
-        for (i, (icon, label)) in CATEGORIES.iter().enumerate() {
-            let (r, resp) = ui.allocate_exact_size(Vec2::new(ui.available_width(), 22.0), Sense::click());
-            let active = e.effects_category == i;
-            if active || resp.hovered() {
-                ui.painter().rect_filled(r, CornerRadius::same(3), if active { theme::BG_WIDGET } else { theme::BG_HOVER });
+        egui::ScrollArea::vertical().id_salt("fx-cats").auto_shrink(false).show(ui, |ui| {
+            ui.label(egui::RichText::new("TRANSITIONS").font(fonts::semibold(10.0)).color(theme::TEXT_FAINT));
+            for (i, (icon, label)) in cats.iter().enumerate() {
+                if i == TransitionKind::GROUPS.len() {
+                    ui.add_space(6.0);
+                    ui.label(egui::RichText::new("TOOLBOX").font(fonts::semibold(10.0)).color(theme::TEXT_FAINT));
+                }
+                let (r, resp) = ui.allocate_exact_size(Vec2::new(ui.available_width(), 22.0), Sense::click());
+                let active = e.effects_category == i;
+                if active || resp.hovered() {
+                    ui.painter().rect_filled(r, CornerRadius::same(3), if active { theme::BG_WIDGET } else { theme::BG_HOVER });
+                }
+                let c = if active { theme::TEXT } else { theme::TEXT_DIM };
+                ui.painter().text(r.left_center() + Vec2::new(6.0, 0.0), Align2::LEFT_CENTER, *icon, fonts::regular(13.0), if active { theme::ACCENT } else { c });
+                splice_ui::widgets::text_fit(ui.painter(), r.left_center() + Vec2::new(24.0, 0.0), Align2::LEFT_CENTER, *label, fonts::regular(11.5), c, r.width() - 28.0);
+                if resp.clicked() {
+                    e.effects_category = i;
+                }
             }
-            let c = if active { theme::TEXT } else { theme::TEXT_DIM };
-            ui.painter().text(r.left_center() + Vec2::new(6.0, 0.0), Align2::LEFT_CENTER, *icon, fonts::regular(13.0), if active { theme::ACCENT } else { c });
-            ui.painter().text(r.left_center() + Vec2::new(24.0, 0.0), Align2::LEFT_CENTER, *label, fonts::regular(11.5), c);
-            if resp.clicked() {
-                e.effects_category = i;
-            }
-        }
+        });
     });
     let list = Rect::from_min_max(Pos2::new(side.right() + 1.0, body.top()), body.max).shrink(8.0);
     ui.scope_builder(egui::UiBuilder::new().max_rect(list), |ui| {
-        ui.label(egui::RichText::new(CATEGORIES[e.effects_category].1).font(fonts::semibold(11.5)).color(theme::TEXT_DIM));
+        let cat = e.effects_category;
+        let entries = items(cat);
+        ui.label(egui::RichText::new(format!("{}  ·  {}", cats[cat].1, entries.len())).font(fonts::semibold(11.5)).color(theme::TEXT_DIM));
         ui.add_space(4.0);
-        egui::ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
-            for (fx, name, desc) in items(e.effects_category) {
-                let (r, resp) = ui.allocate_exact_size(Vec2::new(ui.available_width(), 34.0), Sense::click_and_drag());
-                let p = ui.painter();
-                p.rect_filled(r, CornerRadius::same(4), if resp.hovered() { theme::BG_HOVER } else { theme::BG_HEADER });
-                let icon_r = Rect::from_min_size(r.min + Vec2::new(6.0, 6.0), Vec2::new(36.0, 22.0));
-                p.rect_filled(icon_r, CornerRadius::same(3), theme::BG_DEEP);
-                p.text(icon_r.center(), Align2::CENTER_CENTER, CATEGORIES[e.effects_category].0, fonts::regular(13.0), theme::ACCENT);
-                p.text(Pos2::new(icon_r.right() + 10.0, r.top() + 11.0), Align2::LEFT_CENTER, name, fonts::regular(12.0), theme::TEXT);
-                p.text(Pos2::new(icon_r.right() + 10.0, r.top() + 24.0), Align2::LEFT_CENTER, desc, fonts::regular(10.0), theme::TEXT_FAINT);
-                if resp.drag_started() {
-                    resp.dnd_set_drag_payload(DragEffect(fx));
-                }
-                if resp.dragged() {
-                    ui.ctx().set_cursor_icon(egui::CursorIcon::Grabbing);
-                }
-                if resp.double_clicked() {
-                    let sel = e.selection.clone();
-                    apply(e, fx, &sel, None);
-                }
-                resp.on_hover_text("Drag onto a clip, or double-click to apply to the selection");
+        egui::ScrollArea::vertical().id_salt("fx-items").auto_shrink(false).show(ui, |ui| {
+            for (fx, name, desc) in entries {
+                item(e, ui, fx, name, desc, cats[cat].0);
             }
         });
     });
 }
 
-/// Applies an effect to clips. Generators are placed at `place` (track, frame).
-pub fn apply(e: &mut Editor, fx: Effect, clips: &[ClipId], place: Option<(Option<splice_core::TrackId>, i64)>) {
-    let sec = e.project.timeline.rate.nominal();
-    let audio_only = |e: &Editor, ids: &[ClipId]| -> Vec<ClipId> {
-        ids.iter()
-            .copied()
-            .filter(|id| {
-                let tl = &e.project.timeline;
-                tl.clip(*id).and_then(|c| tl.track(c.track)).is_some_and(|t| t.kind == splice_core::TrackKind::Audio)
-            })
-            .collect()
+fn item(e: &mut Editor, ui: &mut Ui, fx: Effect, name: &str, desc: &str, icon: &str) {
+    let (r, resp) = ui.allocate_exact_size(Vec2::new(ui.available_width(), 40.0), Sense::click_and_drag());
+    let p = ui.painter().clone();
+    p.rect_filled(r, CornerRadius::same(4), if resp.hovered() { theme::BG_HOVER } else { theme::BG_HEADER });
+    let thumb = Rect::from_min_size(r.min + Vec2::new(5.0, 5.0), Vec2::new(54.0, 30.0));
+    let t = if resp.hovered() {
+        ui.ctx().request_repaint();
+        let s = ui.input(|i| i.time) as f32 % 1.6;
+        (s / 1.2).min(1.0)
+    } else {
+        0.42
     };
-    match fx {
-        Effect::FadeInOut => e.set_fades(clips, Some(sec), Some(sec)),
-        Effect::FadeIn => e.set_fades(clips, Some(sec), None),
-        Effect::FadeOut => e.set_fades(clips, None, Some(sec)),
-        Effect::AudioFadeInOut | Effect::AudioFadeIn | Effect::AudioFadeOut => {
-            let ids = audio_only(e, &e.project.timeline.with_links(clips));
-            let (fi, fo) = match fx {
-                Effect::AudioFadeIn => (Some(sec), None),
-                Effect::AudioFadeOut => (None, Some(sec)),
-                _ => (Some(sec), Some(sec)),
-            };
-            e.edit("Audio Fade", |tl| {
-                for c in tl.clips_mut(&ids) {
-                    c.fade_in = fi.unwrap_or(c.fade_in).min(c.duration);
-                    c.fade_out = fo.unwrap_or(c.fade_out).min(c.duration);
-                }
-            });
-        }
-        Effect::Generate(kind) => {
-            let (w, h) = (e.project.timeline.width, e.project.timeline.height);
-            let text = match kind {
-                Generator::Title => "Your Title",
-                _ => "Name  ·  Role",
-            };
-            match super::generators::render(kind, text, w, h) {
-                Some(path) => {
-                    let (track, frame) = place.unwrap_or((None, e.playhead()));
-                    e.pending_place.push((path.clone(), track, frame));
-                    e.assets.import_file(path, "Graphics");
-                    e.toast(format!("{} added", kind.name()));
-                }
-                None => e.toast("Generator needs FFmpeg"),
-            }
-        }
-        _ => {
-            let ids = clips.to_vec();
-            let (w, h) = (e.project.timeline.width as f32, e.project.timeline.height as f32);
-            e.edit("Apply Effect", |tl| {
-                for c in tl.clips_mut(&ids) {
-                    match fx {
-                        Effect::PictureInPicture => {
-                            c.transform.zoom = 0.35;
-                            c.transform.x = w * 0.3;
-                            c.transform.y = h * 0.28;
-                        }
-                        Effect::FlipH => c.transform.flip_h = !c.transform.flip_h,
-                        Effect::FlipV => c.transform.flip_v = !c.transform.flip_v,
-                        Effect::HalfOpacity => c.transform.opacity = 0.5,
-                        Effect::RearSurround => {
-                            c.audio.pan.x = 0.0;
-                            c.audio.pan.y = -0.9;
-                        }
-                        Effect::CenterDialog => c.audio.pan = Default::default(),
-                        Effect::LfeBoost => c.audio.pan.lfe = 0.7,
-                        _ => {}
-                    }
-                }
-            });
-        }
+    if !super::effects_preview::paint(&p, thumb, fx, t) {
+        p.rect_filled(thumb, CornerRadius::same(3), theme::BG_DEEP);
+        p.text(thumb.center(), Align2::CENTER_CENTER, icon, fonts::regular(13.0), theme::ACCENT);
     }
+    let tx = thumb.right() + 10.0;
+    splice_ui::widgets::text_fit(&p, Pos2::new(tx, r.top() + 13.0), Align2::LEFT_CENTER, name, fonts::regular(12.0), theme::TEXT, r.right() - tx - 6.0);
+    splice_ui::widgets::text_fit(&p, Pos2::new(tx, r.top() + 28.0), Align2::LEFT_CENTER, desc, fonts::regular(10.0), theme::TEXT_FAINT, r.right() - tx - 6.0);
+    if resp.drag_started() {
+        resp.dnd_set_drag_payload(DragEffect(fx));
+    }
+    if resp.dragged() {
+        ui.ctx().set_cursor_icon(egui::CursorIcon::Grabbing);
+    }
+    if resp.double_clicked() {
+        let sel = e.selection.clone();
+        apply(e, fx, &sel, None);
+    }
+    let tip = if matches!(fx, Effect::Transition(_)) { "Drag onto the cut between two clips, or double-click to add it to the selected clip" } else { "Drag onto a clip, or double-click to apply to the selection" };
+    resp.on_hover_text(tip);
 }
