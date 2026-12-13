@@ -6,7 +6,7 @@
 
 mod designer;
 mod editor;
-mod new_project;
+pub(crate) mod new_project;
 mod splash;
 mod welcome;
 

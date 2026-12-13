@@ -14,6 +14,7 @@ mod media_pool;
 mod mixer;
 mod overlays;
 mod pagebar;
+pub mod shared;
 mod shortcuts;
 mod timeline;
 mod topbar;
