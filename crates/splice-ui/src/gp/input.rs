@@ -59,6 +59,8 @@ pub struct TextInput {
     last_bounds: Option<Bounds<Pixels>>,
     is_selecting: bool,
     was_focused: bool,
+    /// Inner margin (egui `TextEdit::margin`, default 4 × 2).
+    margin: (f32, f32),
 }
 
 impl EventEmitter<InputEvent> for TextInput {}
@@ -77,11 +79,18 @@ impl TextInput {
             last_bounds: None,
             is_selecting: false,
             was_focused: false,
+            margin: (4.0, 2.0),
         }
     }
 
     pub fn placeholder(mut self, text: impl Into<SharedString>) -> Self {
         self.placeholder = text.into();
+        self
+    }
+
+    /// Inner margin, like egui's `TextEdit::margin`.
+    pub fn margin(mut self, x: f32, y: f32) -> Self {
+        self.margin = (x, y);
         self
     }
 
@@ -516,8 +525,9 @@ impl Render for TextInput {
             .on_mouse_up(MouseButton::Left, cx.listener(Self::on_mouse_up))
             .on_mouse_up_out(MouseButton::Left, cx.listener(Self::on_mouse_up))
             .on_mouse_move(cx.listener(Self::on_mouse_move))
-            .px(px(8.0))
-            .py(px(6.0))
+            .min_h(px(20.0))
+            .px(px(self.margin.0))
+            .py(px(self.margin.1))
             .rounded(px(4.0))
             .bg(theme::BG_DEEP)
             .border_1()

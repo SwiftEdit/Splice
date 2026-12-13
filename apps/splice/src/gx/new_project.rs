@@ -21,7 +21,7 @@ pub struct NewProjectView {
 impl NewProjectView {
     pub fn new(_window: &mut Window, cx: &mut Context<Self>) -> Self {
         let dialog = NewProjectDialog::default();
-        let name = cx.new(|cx| TextInput::new(cx, dialog.name.clone()));
+        let name = cx.new(|cx| TextInput::new(cx, dialog.name.clone()).margin(8.0, 6.0));
         cx.subscribe(&name, |this, _, ev: &InputEvent, _| {
             if let InputEvent::Changed(t) = ev {
                 this.dialog.name = t.clone();
