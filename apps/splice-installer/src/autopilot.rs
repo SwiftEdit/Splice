@@ -45,7 +45,7 @@ impl Autopilot {
                 app.accepted = true;
                 return true;
             }
-            if app.step == Step::Installing && !app.can_continue() {
+            if app.step == Step::Installing && !app.can_continue() && !app.failed() {
                 return true;
             }
             let name = format!("{:?}", app.step).to_lowercase();
@@ -55,6 +55,9 @@ impl Autopilot {
         if app.step == Step::Finished {
             ctx.send_viewport_cmd(egui::ViewportCommand::Close);
             return false;
+        }
+        if !app.can_continue() {
+            return true; // e.g. Splice is running: wait like a user would
         }
         app.next();
         if app.step == Step::Finished {

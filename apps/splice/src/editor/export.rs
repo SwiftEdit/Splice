@@ -241,10 +241,11 @@ pub fn build_args(project: &Project, s: &ExportSettings) -> Result<Vec<String>, 
     let mut args: Vec<String> = ["-hide_banner", "-y", "-nostdin", "-progress", "pipe:1", "-loglevel", "error"].map(String::from).to_vec();
     args.extend(inputs);
     args.extend(["-filter_complex".into(), g, "-map".into(), "[vout]".into(), "-map".into(), "[aout]".into()]);
-    args.extend(["-r".into(), format!("{fps}"), "-c:v".into(), s.video_codec.clone()]);
-    match s.video_codec.as_str() {
+    let encoder = super::encoders::effective(&s.video_codec);
+    args.extend(["-r".into(), format!("{fps}"), "-c:v".into(), encoder.clone()]);
+    match encoder.as_str() {
         "prores_ks" => args.extend(["-profile:v", "2", "-pix_fmt", "yuv422p10le"].map(String::from)),
-        _ => args.extend(["-crf".into(), s.crf.to_string(), "-preset".into(), "medium".into(), "-pix_fmt".into(), "yuv420p".into()]),
+        e => args.extend(super::encoders::quality_args(e, s.crf, s.width, s.height, fps)),
     }
     let (audio_codec, container) = s.audio_codec_for_layout();
     args.extend(["-c:a".into(), audio_codec.clone()]);

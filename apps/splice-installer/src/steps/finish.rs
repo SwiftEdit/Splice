@@ -13,9 +13,10 @@ pub fn show(app: &mut Installer, ui: &mut egui::Ui) {
     ui.painter().text(badge.center(), Align2::CENTER_CENTER, icons::CIRCLE_CHECK, fonts::regular(26.0), theme::METER_LOW);
     ui.add_space(18.0);
     ui.vertical_centered(|ui| {
-        ui.label(RichText::new("Splice is ready").font(fonts::semibold(26.0)).color(theme::TEXT));
+        let (title, verb) = if app.is_update() { ("Splice is up to date", "Updated to") } else { ("Splice is ready", "Installed") };
+        ui.label(RichText::new(title).font(fonts::semibold(26.0)).color(theme::TEXT));
         ui.add_space(4.0);
-        ui.label(RichText::new(format!("Installed to {}", app.dir.display())).color(theme::TEXT_DIM));
+        ui.label(RichText::new(format!("{verb} version {} in {}", brand::version_label(), app.dir.display())).color(theme::TEXT_DIM));
         ui.add_space(22.0);
         ui.checkbox(&mut app.choices.launch_after, RichText::new("Launch Splice now").color(theme::TEXT));
     });

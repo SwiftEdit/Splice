@@ -6,10 +6,19 @@ use std::path::Path;
 
 pub const UNINSTALLER: &str = if cfg!(windows) { "Uninstall Splice.exe" } else { "uninstall-splice" };
 
-#[derive(Serialize, Deserialize)]
-struct Manifest {
-    files: Vec<String>,
-    extras: Vec<String>,
+#[derive(Serialize, Deserialize, Default)]
+pub struct Manifest {
+    pub files: Vec<String>,
+    pub extras: Vec<String>,
+    /// Version label of the installed build (missing in early installs).
+    #[serde(default)]
+    pub version: String,
+}
+
+impl Manifest {
+    pub fn load(dir: &Path) -> Option<Manifest> {
+        serde_json::from_str(&std::fs::read_to_string(dir.join("uninstall.json")).ok()?).ok()
+    }
 }
 
 /// Copies the uninstaller and registers it; returns extra items to remove.
@@ -28,7 +37,8 @@ pub fn write(dir: &Path, _installed: &[String]) -> std::io::Result<Vec<String>> 
         use crate::shell::windows::{reg, UNINSTALL_KEY};
         let exe = dir.join(crate::components::EXE).display().to_string();
         let un = format!("\"{}\" --uninstall", target.display());
-        let version = splice_ui::brand::VERSION;
+        let version = splice_ui::brand::version_label();
+        let version = version.as_str();
         let loc = dir.display().to_string();
         for (k, v) in [("DisplayName", "Splice"), ("Publisher", "SwiftEdit"), ("DisplayVersion", version), ("DisplayIcon", exe.as_str()), ("UninstallString", un.as_str()), ("InstallLocation", loc.as_str())] {
             reg(&["add", UNINSTALL_KEY, "/v", k, "/d", v, "/f"]);
@@ -42,7 +52,7 @@ pub fn save_manifest(dir: &Path, files: &[String], extras: &[String]) -> std::io
     let mut files = files.to_vec();
     files.push(UNINSTALLER.into());
     files.push("uninstall.json".into());
-    let m = Manifest { files, extras: extras.to_vec() };
+    let m = Manifest { files, extras: extras.to_vec(), version: splice_ui::brand::version_label() };
     std::fs::write(dir.join("uninstall.json"), serde_json::to_vec_pretty(&m)?)
 }
 

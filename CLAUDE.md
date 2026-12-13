@@ -10,8 +10,8 @@ crates/splice-engine   playback: frame cache, prefetch, mixer, cpal output
 crates/splice-ui       theme, fonts, icons, logo (shared)
 apps/splice            editor app (splash → start window → editor)
 apps/splice-installer  splice-setup (installer), splice-pack (packer)
-assets/                fonts, brand (logo SVG, .ico, PNGs)
-scripts/               make-demo-media.sh, package.sh
+assets/                fonts, brand (logo SVG, .ico, .icns, PNGs)
+scripts/               make-demo-media.sh, package.sh (installer), package-macos.sh (DMG)
 docs/screenshots/      screenshots for the README
 ```
 

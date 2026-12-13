@@ -60,7 +60,7 @@ fn settings(e: &mut Editor, ui: &mut Ui) {
         }
     });
     prop_row(ui, "Format", |ui| {
-        ui.label(format!("{} · {}", s.audio_codec_for_layout().1.to_uppercase(), s.video_codec));
+        ui.label(format!("{} · {}", s.audio_codec_for_layout().1.to_uppercase(), super::encoders::effective(&s.video_codec)));
     });
     prop_row(ui, "Resolution", |ui| {
         ui.label(format!("{} × {}", s.width, s.height));

@@ -18,23 +18,41 @@ pub struct Status {
 
 pub type Shared = Arc<Mutex<Status>>;
 
-pub fn start(payload: Arc<Payload>, dir: PathBuf, choices: &Choices) -> Shared {
+/// `old_files`: files of the installation being updated; those the new
+/// version no longer has are removed afterwards.
+pub fn start(payload: Arc<Payload>, dir: PathBuf, choices: &Choices, old_files: Vec<String>) -> Shared {
     let status: Shared = Arc::new(Mutex::new(Status { total_bytes: choices.total(&payload), ..Default::default() }));
     let flags = (choices.desktop_shortcut, choices.menu_entry, choices.associate);
     let wanted: Vec<_> = payload.entries.iter().filter(|e| choices.wants(e)).cloned().collect();
     let st = status.clone();
     std::thread::spawn(move || {
-        let result = run(&payload, &wanted, &dir, flags, &st);
+        let result = if crate::existing::is_running(&dir) { Err(in_use()) } else { run(&payload, &wanted, &dir, flags, &old_files, &st) };
         let mut s = st.lock().unwrap();
         if let Err(e) = result {
-            s.error = Some(e.to_string());
+            s.error = Some(describe(&e, &dir));
         }
         s.finished = true;
     });
     status
 }
 
-fn run(p: &Payload, wanted: &[crate::payload::Entry], dir: &Path, flags: (bool, bool, bool), st: &Shared) -> std::io::Result<()> {
+fn in_use() -> std::io::Error {
+    std::io::Error::new(std::io::ErrorKind::ResourceBusy, "Splice is running")
+}
+
+/// Error text for the user; "file in use" means Splice is still open.
+fn describe(e: &std::io::Error, dir: &Path) -> String {
+    let busy = e.kind() == std::io::ErrorKind::ResourceBusy
+        || matches!(e.raw_os_error(), Some(32) | Some(33)) // Windows: sharing / lock violation
+        || (cfg!(windows) && e.kind() == std::io::ErrorKind::PermissionDenied && crate::existing::is_running(dir));
+    if busy {
+        "Splice is still running, so its files could not be replaced. Close Splice completely, then click Retry.".into()
+    } else {
+        format!("Could not copy the files: {e}")
+    }
+}
+
+fn run(p: &Payload, wanted: &[crate::payload::Entry], dir: &Path, flags: (bool, bool, bool), old_files: &[String], st: &Shared) -> std::io::Result<()> {
     std::fs::create_dir_all(dir)?;
     let mut installed = Vec::new();
     for e in wanted {
@@ -58,6 +76,15 @@ fn run(p: &Payload, wanted: &[crate::payload::Entry], dir: &Path, flags: (bool, 
         installed.push(e.rel.clone());
     }
     log(st, format!("Copied {} files", installed.len()));
+    // Update: remove files of the old version that the new one no longer has.
+    let own = [crate::uninstall::UNINSTALLER, "uninstall.json"];
+    let stale: Vec<_> = old_files.iter().filter(|f| !installed.contains(f) && !own.contains(&f.as_str()) && !f.contains("..")).collect();
+    for f in &stale {
+        let _ = std::fs::remove_file(dir.join(f));
+    }
+    if !stale.is_empty() {
+        log(st, format!("Removed {} old files", stale.len()));
+    }
     let exe = dir.join(EXE);
     let mut extras = crate::shell::integrate(dir, &exe, flags, &mut |m| log(st, m));
     extras.extend(crate::uninstall::write(dir, &installed)?);

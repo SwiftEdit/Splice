@@ -22,7 +22,7 @@ pub fn show(e: &mut Editor, ui: &mut egui::Ui) {
     let lr = Rect::from_center_size(Pos2::new(rect.left() + 22.0, rect.center().y), Vec2::splat(20.0));
     p.image(logo.id(), lr, Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0)), egui::Color32::WHITE);
     p.text(lr.right_center() + Vec2::new(8.0, 0.0), Align2::LEFT_CENTER, "Splice", fonts::semibold(13.0), theme::TEXT);
-    p.text(lr.right_center() + Vec2::new(56.0, 1.0), Align2::LEFT_CENTER, splice_ui::brand::VERSION, fonts::regular(10.5), theme::TEXT_FAINT);
+    p.text(lr.right_center() + Vec2::new(56.0, 1.0), Align2::LEFT_CENTER, splice_ui::brand::version_label(), fonts::regular(10.5), theme::TEXT_FAINT);
     // Pages, centred.
     let w = 86.0;
     let start = rect.center().x - w * PAGES.len() as f32 / 2.0;

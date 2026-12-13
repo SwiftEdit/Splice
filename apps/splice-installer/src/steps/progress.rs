@@ -7,8 +7,15 @@ pub fn show(app: &mut Installer, ui: &mut egui::Ui) {
     let Some(job) = &app.job else { return };
     let s = job.lock().unwrap().clone();
     let done = s.finished && s.error.is_none();
-    let sub = if done { "All files are in place." } else { "Please wait while Splice is being installed." };
-    super::title(ui, if done { "Installation complete" } else { "Installing Splice…" }, sub);
+    let update = app.is_update();
+    let (title, sub) = match (&s.error, done, update) {
+        (Some(_), _, true) => ("Update failed", "Fix the problem below, then click Retry."),
+        (Some(_), _, false) => ("Installation failed", "Fix the problem below, then click Retry."),
+        (None, true, _) => ("Done", "All files are in place."),
+        (None, false, true) => ("Updating Splice…", "Please wait while Splice is being updated."),
+        (None, false, false) => ("Installing Splice…", "Please wait while Splice is being installed."),
+    };
+    super::title(ui, title, sub);
     let frac = if s.total_bytes == 0 { 1.0 } else { s.done_bytes as f32 / s.total_bytes as f32 };
     let (bar, _) = ui.allocate_exact_size(Vec2::new(ui.available_width(), 8.0), egui::Sense::hover());
     ui.painter().rect_filled(bar, CornerRadius::same(4), theme::BG_WIDGET);
@@ -26,7 +33,7 @@ pub fn show(app: &mut Installer, ui: &mut egui::Ui) {
     egui::Frame::new().fill(theme::BG_DEEP).corner_radius(8).inner_margin(12).show(ui, |ui| {
         ui.set_width(ui.available_width());
         ui.set_min_height(170.0);
-        if !s.finished {
+        if !s.finished && !s.current.is_empty() {
             ui.label(RichText::new(format!("Copying {}", s.current)).font(fonts::mono(11.0)).color(theme::TEXT));
         }
         for line in s.log.iter().rev().take(8).rev() {
@@ -36,7 +43,8 @@ pub fn show(app: &mut Installer, ui: &mut egui::Ui) {
             });
         }
         if let Some(e) = &s.error {
-            ui.label(RichText::new(format!("Installation failed: {e}")).color(theme::MUTE));
+            ui.add_space(4.0);
+            ui.label(RichText::new(e).font(fonts::semibold(12.5)).color(theme::MUTE));
         }
     });
 }

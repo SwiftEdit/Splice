@@ -1,7 +1,7 @@
 //! Window chrome: borderless window with brand sidebar, step list, custom
 //! title bar (drag, minimise, close) and the Back / Next button bar.
 
-use crate::app::{Installer, Step, STEPS};
+use crate::app::{Installer, Step};
 use egui::{Align2, Color32, CornerRadius, Pos2, Rect, RichText, Stroke, Vec2};
 use splice_ui::{brand, fonts, icons, theme};
 
@@ -30,7 +30,8 @@ fn sidebar(app: &Installer, ui: &mut egui::Ui, r: Rect) {
     brand::paint_wordmark(p, Pos2::new(lr.right() + 14.0, lr.center().y + 6.0), 28.0);
     p.text(r.left_top() + Vec2::new(30.0, 118.0), Align2::LEFT_TOP, "SETUP", fonts::semibold(10.5), theme::TEXT_FAINT);
     let current = app.index();
-    for (i, (_, label)) in STEPS.iter().enumerate() {
+    let steps = app.steps();
+    for (i, (_, label)) in steps.iter().enumerate() {
         let y = r.top() + 152.0 + i as f32 * 42.0;
         let c = Pos2::new(r.left() + 42.0, y);
         let (fill, text, glyph) = if i < current {
@@ -40,7 +41,7 @@ fn sidebar(app: &Installer, ui: &mut egui::Ui, r: Rect) {
         } else {
             (theme::BG_WIDGET, theme::TEXT_FAINT, (i + 1).to_string())
         };
-        if i + 1 < STEPS.len() {
+        if i + 1 < steps.len() {
             let col = if i < current { theme::ACCENT } else { theme::LINE_SOFT };
             p.line_segment([c + Vec2::new(0.0, 13.0), c + Vec2::new(0.0, 29.0)], Stroke::new(2.0, col));
         }
@@ -50,7 +51,7 @@ fn sidebar(app: &Installer, ui: &mut egui::Ui, r: Rect) {
         p.text(c + Vec2::new(26.0, 0.0), Align2::LEFT_CENTER, *label, fonts::regular(13.5), lc);
     }
     let foot = r.bottom() - 28.0;
-    p.text(Pos2::new(r.left() + 30.0, foot - 16.0), Align2::LEFT_CENTER, format!("Version {}", brand::VERSION), fonts::regular(11.0), theme::TEXT_FAINT);
+    p.text(Pos2::new(r.left() + 30.0, foot - 16.0), Align2::LEFT_CENTER, format!("Version {}", brand::version_label()), fonts::regular(11.0), theme::TEXT_FAINT);
     p.text(Pos2::new(r.left() + 30.0, foot), Align2::LEFT_CENTER, "© 2026 SwiftEdit", fonts::regular(11.0), theme::TEXT_FAINT);
 }
 
@@ -62,16 +63,21 @@ fn title_bar(ui: &mut egui::Ui, r: Rect) {
 
 fn buttons(app: &mut Installer, ui: &mut egui::Ui) {
     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+        let failed = app.failed();
         let label = match app.step {
+            Step::Installing if failed => format!("{}  Retry", icons::ROTATE),
+            Step::Welcome if app.is_update() => format!("{}  Update", icons::PACKAGE),
             Step::Components => format!("{}  Install", icons::PACKAGE),
             Step::Finished => format!("{}  Finish", icons::CHECK),
             _ => format!("Next  {}", icons::CHEVRON_RIGHT),
         };
-        let enabled = app.can_continue();
+        let enabled = if failed { !app.running } else { app.can_continue() };
         let fill = if enabled { theme::ACCENT } else { theme::BG_WIDGET };
         let text = RichText::new(label).font(fonts::semibold(13.0)).color(if enabled { Color32::BLACK } else { theme::TEXT_FAINT });
         if ui.add_enabled(enabled, egui::Button::new(text).fill(fill).min_size(Vec2::new(132.0, 36.0))).clicked() {
-            if app.step == Step::Finished {
+            if failed {
+                app.retry();
+            } else if app.step == Step::Finished {
                 if app.choices.launch_after {
                     app.launch();
                 }
@@ -84,7 +90,8 @@ fn buttons(app: &mut Installer, ui: &mut egui::Ui) {
         if ui.add_enabled(!locked, egui::Button::new("Back").min_size(Vec2::new(96.0, 36.0))).clicked() {
             app.back();
         }
-        if app.step != Step::Finished && ui.add_enabled(app.step != Step::Installing, egui::Button::new("Cancel").frame(false)).clicked() {
+        let busy = app.step == Step::Installing && !failed;
+        if app.step != Step::Finished && ui.add_enabled(!busy, egui::Button::new("Cancel").frame(false)).clicked() {
             ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close);
         }
     });

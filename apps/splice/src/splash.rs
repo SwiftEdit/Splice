@@ -79,7 +79,7 @@ impl Splash {
         p.text(bar.left_top() - Vec2::new(0.0, 10.0), Align2::LEFT_BOTTOM, label, fonts::regular(12.0), theme::TEXT_DIM);
         p.text(bar.right_top() - Vec2::new(0.0, 10.0), Align2::RIGHT_BOTTOM, format!("{:.0}%", shown * 100.0), fonts::mono(11.5), theme::TEXT_DIM);
         let foot = rect.bottom() - 30.0;
-        p.text(Pos2::new(rect.left() + 56.0, foot), Align2::LEFT_CENTER, format!("Version {} · Build 2026.12", brand::VERSION), fonts::regular(11.0), theme::TEXT_FAINT);
+        p.text(Pos2::new(rect.left() + 56.0, foot), Align2::LEFT_CENTER, format!("Version {}", brand::version_label()), fonts::regular(11.0), theme::TEXT_FAINT);
         p.text(Pos2::new(rect.right() - 56.0, foot), Align2::RIGHT_CENTER, "© 2026 SwiftEdit. All rights reserved.", fonts::regular(11.0), theme::TEXT_FAINT);
         p.rect_stroke(rect, CornerRadius::ZERO, Stroke::new(1.0, theme::LINE_SOFT), StrokeKind::Inside);
         ui.ctx().request_repaint();

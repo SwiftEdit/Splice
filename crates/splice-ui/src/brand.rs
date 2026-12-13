@@ -7,6 +7,16 @@ pub const LOGO_SVG: &[u8] = include_bytes!("../../../assets/brand/splice-logo.sv
 pub const PRODUCT: &str = "Splice";
 pub const VENDOR: &str = "SwiftEdit";
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
+/// CI build number (`SPLICE_BUILD`), absent in local builds.
+pub const BUILD: Option<&str> = option_env!("SPLICE_BUILD");
+
+/// "0.1.0 (build 7)", or "0.1.0" for local builds.
+pub fn version_label() -> String {
+    match BUILD {
+        Some(b) => format!("{VERSION} (build {b})"),
+        None => VERSION.to_string(),
+    }
+}
 
 /// Rasterises the logo to a square RGBA image.
 pub fn logo_image(size: u32) -> ColorImage {

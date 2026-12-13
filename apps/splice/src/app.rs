@@ -30,7 +30,7 @@ impl SpliceApp {
         let info = vec![
             ("Media engine".to_string(), self.boot.ffmpeg.as_deref().map(ffmpeg_label).unwrap_or("FFmpeg not found".into())),
             ("Audio".to_string(), self.boot.audio_device.clone().map(|d| shorten(&d, 22)).unwrap_or("no device".into())),
-            ("Version".to_string(), splice_ui::brand::VERSION.to_string()),
+            ("Version".to_string(), splice_ui::brand::version_label()),
         ];
         self.stage = Stage::Welcome(Welcome::new(demo_dir(), info));
         resize_window(ctx, crate::welcome::SIZE.into(), false);

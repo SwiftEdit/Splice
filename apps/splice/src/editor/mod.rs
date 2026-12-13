@@ -6,6 +6,7 @@ mod compositor;
 mod deliver;
 mod demo;
 mod effects;
+mod encoders;
 pub mod export;
 mod generators;
 mod inspector;

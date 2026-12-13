@@ -5,6 +5,7 @@ mod app;
 mod autopilot;
 mod chrome;
 mod components;
+mod existing;
 mod install;
 mod payload;
 mod shell;

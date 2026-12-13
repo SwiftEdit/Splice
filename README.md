@@ -8,7 +8,14 @@
 
 </div>
 
-**[⬇ Download for Windows (Splice-Setup.exe)](https://github.com/SwiftEdit/swiftedit-video/releases/latest/download/Splice-Setup.exe)**, built automatically from `main`.
+**Download** (built automatically from `main`):
+[Windows (Splice-Setup.exe)](https://github.com/SwiftEdit/swiftedit-video/releases/latest/download/Splice-Setup.exe) ·
+[macOS Apple silicon (.dmg)](https://github.com/SwiftEdit/swiftedit-video/releases/latest/download/Splice-macOS-arm64.dmg) ·
+[macOS Intel (.dmg)](https://github.com/SwiftEdit/swiftedit-video/releases/latest/download/Splice-macOS-intel.dmg)
+
+On Windows, running a newer setup updates an installed Splice. On macOS, drag
+Splice into Applications; the app is not notarised, so the first launch needs
+System Settings > Privacy & Security > Open Anyway.
 
 ![Splice editor](docs/screenshots/04-editor.png)
 
@@ -73,10 +80,16 @@ Linux additionally needs the usual X11/Wayland and ALSA development packages
 ### Building the installer
 
 ```bash
-FFMPEG_BIN_DIR=/path/to/ffmpeg/bin WITH_DEMO=1 scripts/package.sh
+FFMPEG_BIN_DIR=/path/to/ffmpeg/bin scripts/package.sh
 ```
 
-This produces `dist/Splice-Setup-<version>-<os>[.exe]`: the setup program with
+macOS (Splice.app in a DMG; `<ffmpeg-dir>` holds `ffmpeg` and `ffprobe`):
+
+```bash
+scripts/package-macos.sh aarch64-apple-darwin <ffmpeg-dir> arm64
+```
+
+`package.sh` produces `dist/Splice-Setup-<version>-<os>[.exe]`: the setup program with
 the payload (Splice, licenses, optional FFmpeg) appended to it.
 On Windows, run the script in Git Bash and pass the `bin` folder of an LGPL
 "shared" FFmpeg build. The Windows executables embed the icon from

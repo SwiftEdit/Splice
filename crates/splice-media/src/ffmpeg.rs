@@ -62,3 +62,16 @@ fn hide_console(c: &mut Command) {
 
 #[cfg(not(windows))]
 fn hide_console(_: &mut Command) {}
+
+/// Names of the encoders the installed FFmpeg offers (`ffmpeg -encoders`),
+/// read once.
+pub fn encoders() -> &'static std::collections::HashSet<String> {
+    static E: OnceLock<std::collections::HashSet<String>> = OnceLock::new();
+    E.get_or_init(|| {
+        let Some(out) = ffmpeg().ok().and_then(|mut c| c.args(["-hide_banner", "-encoders"]).output().ok()) else {
+            return Default::default();
+        };
+        // Lines look like " V....D libx264    libx264 H.264 / AVC ..."
+        String::from_utf8_lossy(&out.stdout).lines().filter_map(|l| l.split_whitespace().nth(1).map(str::to_string)).collect()
+    })
+}
