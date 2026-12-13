@@ -15,7 +15,7 @@ pub mod export;
 pub mod render;
 mod generators;
 mod inspector;
-mod inspector_video;
+pub(crate) mod inspector_video;
 pub(crate) mod media_pool;
 mod mixer;
 mod package;
@@ -89,6 +89,8 @@ pub struct Editor {
     pub page: Page,
     pub show: Panels,
     pub inspector_tab: InspectorTab,
+    /// Open state of inspector sections by title (missing = open).
+    inspector_sections: std::collections::HashMap<String, bool>,
     pub meters: mixer::MeterDisplay,
     pub layers: compositor::LayerTextures,
     pub deliver: deliver::DeliverState,
@@ -127,6 +129,7 @@ impl Editor {
             page: Page::Edit,
             show: Panels { pool: true, effects: true, inspector: true, mixer: true },
             inspector_tab: InspectorTab::Video,
+            inspector_sections: Default::default(),
             meters: mixer::MeterDisplay::default(),
             layers: compositor::LayerTextures::default(),
             deliver: deliver::DeliverState::new(&project),
@@ -159,6 +162,16 @@ impl Editor {
 
     pub fn take_request(&mut self) -> Option<EditorRequest> {
         self.request.take()
+    }
+
+    /// Whether the inspector section `title` is open (sections start open).
+    pub fn section_open(&self, title: &str) -> bool {
+        self.inspector_sections.get(title).copied().unwrap_or(true)
+    }
+
+    /// Opens or closes the inspector section `title`.
+    pub fn set_section_open(&mut self, title: &str, open: bool) {
+        self.inspector_sections.insert(title.to_string(), open);
     }
 
     pub fn toast(&mut self, msg: impl Into<String>) {

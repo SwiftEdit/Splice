@@ -151,7 +151,7 @@ impl Autopilot {
             }
             (18, Stage::Editor(e)) if self.waited(400) => {
                 e.page = Page::Edit;
-                crate::editor::demo::show_transition(e, ctx);
+                crate::editor::demo::show_transition(e);
                 self.next();
             }
             (19, Stage::Editor(_)) if self.waited(1500) => {
@@ -159,7 +159,7 @@ impl Autopilot {
                 self.next();
             }
             (20, Stage::Editor(e)) if self.waited(400) => {
-                crate::editor::demo::show_keyframes(e, ctx);
+                crate::editor::demo::show_keyframes(e);
                 self.next();
             }
             (21, Stage::Editor(_)) if self.waited(1500) => {

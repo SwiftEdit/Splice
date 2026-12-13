@@ -76,26 +76,17 @@ fn tabs(e: &mut Editor, ui: &mut Ui, is_audio: bool) {
     ui.add_space(2.0);
 }
 
-fn open_state(ui: &Ui, key: &str) -> bool {
-    ui.ctx().data(|d| d.get_temp(egui::Id::unique(("insp", key)))).unwrap_or(true)
-}
-
-fn set_open(ui: &Ui, key: &str, v: bool) {
-    ui.ctx().data_mut(|d| d.insert_temp(egui::Id::unique(("insp", key)), v));
-}
-
-/// Opens or closes an inspector section (used for screenshots).
-pub fn set_section_open(ctx: &egui::Context, title: &str, open: bool) {
-    ctx.data_mut(|d| d.insert_temp(egui::Id::unique(("insp", title)), open));
-}
-
-pub fn section(ui: &mut Ui, title: &str, enabled: bool, body: impl FnOnce(&mut Ui)) {
-    let mut open = open_state(ui, title);
+/// Collapsible section; its open state lives on the `Editor`.
+pub fn section(e: &mut Editor, ui: &mut Ui, title: &str, enabled: bool, body: impl FnOnce(&mut Editor, &mut Ui)) {
+    let was_open = e.section_open(title);
+    let mut open = was_open;
     section_header(ui, title, &mut open, enabled);
-    set_open(ui, title, open);
+    if open != was_open {
+        e.set_section_open(title, open);
+    }
     if open {
         ui.add_space(4.0);
-        body(ui);
+        body(e, ui);
         ui.add_space(6.0);
     }
 }
@@ -114,13 +105,13 @@ fn audio_tab(e: &mut Editor, ui: &mut Ui, clip: &splice_core::Clip) {
     let master = tl.master_layout;
     let mut a = audio_clip.audio;
     let mut changed = false;
-    section(ui, "Volume", a.gain_db != 0.0 || a.muted, |ui| {
+    section(e, ui, "Volume", a.gain_db != 0.0 || a.muted, |e, ui| {
         super::animate::row(e, ui, &audio_clip, splice_core::Param::Volume, "Gain", |v| Slider::new(v, -60.0..=12.0).suffix(" dB").fixed_decimals(1));
         prop_row(ui, "Mute", |ui| changed |= ui.checkbox(&mut a.muted, "").changed());
     });
     let pan_target = if track_layout.is_surround() { track_layout } else { master };
     if let Some(sp) = routed {
-        section(ui, "Output", true, |ui| {
+        section(e, ui, "Output", true, |_, ui| {
             ui.horizontal_wrapped(|ui| {
                 ui.add_space(12.0);
                 let text = format!("This track plays only on {} ({}). Change the speaker in the track header.", sp.name, sp.label);
@@ -128,7 +119,7 @@ fn audio_tab(e: &mut Editor, ui: &mut Ui, clip: &splice_core::Clip) {
             });
         });
     } else {
-    section(ui, "Surround Panner", !a.pan.is_default(), |ui| {
+    section(e, ui, "Surround Panner", !a.pan.is_default(), |_, ui| {
         ui.horizontal(|ui| {
             ui.add_space(12.0);
             ui.label(egui::RichText::new(format!("{} source  →  {} bus ({})", src_layout.badge(), crate::layouts::display_name(pan_target), pan_target.badge())).font(fonts::regular(10.5)).color(theme::TEXT_DIM));
@@ -165,7 +156,7 @@ fn audio_tab(e: &mut Editor, ui: &mut Ui, clip: &splice_core::Clip) {
         });
     }
     if audio_clip.anim.is_animated(splice_core::Param::Volume) {
-        section(ui, "Volume Animation", true, |ui| super::animate::motion_section(e, ui, &audio_clip, &[splice_core::Param::Volume]));
+        section(e, ui, "Volume Animation", true, |e, ui| super::animate::motion_section(e, ui, &audio_clip, &[splice_core::Param::Volume]));
     }
     super::inspector_video::fade_section(e, ui, &audio_clip);
     super::inspector_video::transition_section(e, ui, &audio_clip);
@@ -173,7 +164,7 @@ fn audio_tab(e: &mut Editor, ui: &mut Ui, clip: &splice_core::Clip) {
 
 fn file_tab(e: &mut Editor, ui: &mut Ui, media: splice_core::MediaId) {
     let Some(m) = e.project.media(media).cloned() else { return };
-    section(ui, "File", true, |ui| {
+    section(e, ui, "File", true, |_, ui| {
         let row = |ui: &mut Ui, k: &str, v: String| prop_row(ui, k, |ui| {
             ui.add(egui::Label::new(egui::RichText::new(&v).color(theme::TEXT)).truncate()).on_hover_text(v);
         });
@@ -195,7 +186,7 @@ fn file_tab(e: &mut Editor, ui: &mut Ui, media: splice_core::MediaId) {
 
 fn timeline_settings(e: &mut Editor, ui: &mut Ui) {
     let tl = e.project.timeline.clone();
-    section(ui, "Timeline", true, |ui| {
+    section(e, ui, "Timeline", true, |_, ui| {
         prop_row(ui, "Resolution", |ui| {
             ui.label(format!("{} × {}", tl.width, tl.height));
         });
@@ -209,7 +200,7 @@ fn timeline_settings(e: &mut Editor, ui: &mut Ui) {
             ui.label(format!("{} video · {} audio", tl.tracks_of(TrackKind::Video).count(), tl.tracks_of(TrackKind::Audio).count()));
         });
     });
-    section(ui, "Master Bus", true, |ui| {
+    section(e, ui, "Master Bus", true, |e, ui| {
         let layout = tl.master_layout;
         prop_row(ui, "Format", |ui| {
             let text = format!("{}  ·  {}", crate::layouts::display_name(layout), layout.badge());

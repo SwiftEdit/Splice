@@ -7,11 +7,14 @@
 //! Custom-drawn areas use [`editor_canvas`], which paints straight from the
 //! editor state with egui-style geometry.
 
+mod animate;
 mod compositor;
+mod curve;
 mod deliver;
 mod effects;
 mod effects_preview;
 mod inspector;
+mod inspector_video;
 mod media_pool;
 mod media_pool_card;
 mod mixer;
@@ -19,6 +22,7 @@ mod overlays;
 mod pagebar;
 pub mod shared;
 mod shortcuts;
+mod surround_pad;
 mod timeline;
 mod topbar;
 mod viewer;
