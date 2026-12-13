@@ -123,10 +123,26 @@ fn assemble(e: &mut Editor) {
         e.set_fades(&[first.1], Some(s(0.8)), None);
         e.set_fades(&[last.1], None, Some(s(1.0)));
     }
-    let kinds = [TransitionKind::CrossDissolve, TransitionKind::PushLeft, TransitionKind::IrisRound];
+    let kinds = [TransitionKind::BlurDissolve, TransitionKind::CubeLeft, TransitionKind::IrisRound];
     for (i, (_, id)) in shots.iter().skip(1).enumerate() {
         super::inspector_video::set_transition(e, *id, Some(Transition::new(kinds[i % kinds.len()], s(1.0))));
     }
+    // A filter and a few effects on the shots.
+    let ids: Vec<_> = shots.iter().map(|s| s.1).collect();
+    e.edit("Effects", |tl| {
+        use splice_core::{Fx, FxKind, Look, LookKind};
+        for (i, c) in tl.clips_mut(&ids).enumerate() {
+            match i {
+                0 => c.look = Some(Look { kind: LookKind::GoldenHour, amount: 0.8 }),
+                1 => {
+                    c.look = Some(Look { kind: LookKind::TealOrange, amount: 0.9 });
+                    c.fx = vec![Fx::with(FxKind::Vignette, &[0.55, 0.45]), Fx::with(FxKind::LightLeak, &[0.45, 0.3])];
+                }
+                3 => c.fx = vec![Fx::with(FxKind::FilmGrain, &[0.25, 1.5])],
+                _ => {}
+            }
+        }
+    });
     e.edit("Mix", |tl| {
         for t in tl.tracks.iter_mut().filter(|t| t.kind == TrackKind::Audio) {
             t.gain_db = match t.layout {
@@ -193,7 +209,7 @@ pub fn show_transition(e: &mut Editor) {
     }
     e.effects_category = 1;
     e.inspector_tab = InspectorTab::Video;
-    for (s, open) in [("Transform", false), ("Composite", false), ("Animation", false), ("Fades", false), ("Transition In", true)] {
+    for (s, open) in [("Transform", false), ("Composite", false), ("Color", false), ("Effects", false), ("Animation", false), ("Fades", false), ("Transition In", true)] {
         e.set_section_open(s, open);
     }
 }
@@ -206,8 +222,28 @@ pub fn show_keyframes(e: &mut Editor) {
         e.selection = vec![c.id];
         e.engine.seek(c.start + 6);
     }
-    e.effects_category = splice_core::TransitionKind::GROUPS.len();
-    for (s, open) in [("Transform", true), ("Composite", false), ("Animation", true), ("Fades", false), ("Transition In", false)] {
+    e.effects_category = library_index("Animations");
+    for (s, open) in [("Transform", true), ("Composite", false), ("Color", false), ("Effects", false), ("Animation", true), ("Fades", false), ("Transition In", false)] {
+        e.set_section_open(s, open);
+    }
+}
+
+fn library_index(name: &str) -> usize {
+    super::effects::category_index(name).unwrap_or(0)
+}
+
+/// Screenshot: a clip with a filter and effects, the filters list.
+pub fn show_effects(e: &mut Editor, category: &str) {
+    let tl = &e.project.timeline;
+    let clip = tl.clips.iter().find(|c| c.fx.len() >= 2).cloned();
+    if let Some(c) = clip {
+        e.selection = vec![c.id];
+        e.engine.seek(c.start + c.duration / 2);
+    }
+    e.effects_category = library_index(category);
+    e.inspector_tab = InspectorTab::Video;
+    let color = category != "Retro & Glitch";
+    for (s, open) in [("Transform", false), ("Composite", false), ("Color", color), ("Effects", !color), ("Animation", false), ("Fades", false), ("Transition In", false)] {
         e.set_section_open(s, open);
     }
 }

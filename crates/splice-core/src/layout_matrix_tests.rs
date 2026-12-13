@@ -66,7 +66,7 @@ fn speaker_tracks_feed_only_their_speaker() {
     let lfe = tl.track(ids[3]).unwrap().clone();
     assert_eq!(lfe.routed(ChannelLayout::Surround51).unwrap().ff, "LFE");
     let bus = lfe.bus(ChannelLayout::Surround51);
-    let m = lfe.clip_matrix(ChannelLayout::Stereo, bus, &SurroundPan::default());
+    let m = lfe.clip_matrix(ChannelLayout::Stereo, bus, &SurroundPan::default(), None);
     for d in 0..6 {
         let sum: f32 = (0..2).map(|s| m.get(d, s)).sum();
         assert_eq!(sum > 0.0, d == 3, "only the LFE channel gets signal");

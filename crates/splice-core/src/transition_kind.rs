@@ -31,6 +31,9 @@ kinds! {
         DipToWhite = "Dip to White": "Fade out to white, then in",
         Flash = "Flash": "Bright white flash at the cut",
         Crossfade = "Audio Crossfade": "Equal-power fade between two sounds",
+        GreyFade = "Fade Through Grey": "Colour drains out, then comes back",
+        DitherDissolve = "Dither Dissolve": "Pixels switch over at random",
+        LumaFade = "Luma Fade": "Bright parts of the next clip appear first",
     ],
     "Wipes" => [
         WipeLeft = "Wipe Left": "Hard edge moving to the left",
@@ -45,6 +48,10 @@ kinds! {
         BlindsH = "Blinds": "Horizontal slats open",
         BlindsV = "Vertical Blinds": "Vertical slats open",
         Checkerboard = "Checkerboard": "Squares appear across the picture",
+        BandWipe = "Band Wipe": "Bands wipe in from alternating sides",
+        RadialWipe = "Radial Wipe": "Sweeps around from the top left corner",
+        ZigZag = "Zig-Zag Wipe": "Toothed edge moving across",
+        Stripes = "Diagonal Stripes": "Slanted stripes grow together",
     ],
     "Slides" => [
         PushLeft = "Push Left": "Next clip pushes this one out to the left",
@@ -60,6 +67,9 @@ kinds! {
         WhipLeft = "Whip Pan Left": "Fast pan with motion blur",
         WhipRight = "Whip Pan Right": "Fast pan with motion blur",
         BandSlide = "Band Slide": "Bands slide in from alternating sides",
+        WhipUp = "Whip Pan Up": "Fast vertical pan with motion blur",
+        WhipDown = "Whip Pan Down": "Fast vertical pan with motion blur",
+        Swap = "Swap": "The two clips trade places",
     ],
     "Shapes" => [
         IrisRound = "Circle Open": "Next clip grows in a circle",
@@ -70,6 +80,15 @@ kinds! {
         BarnDoorV = "Barn Doors Vertical": "Picture splits and opens up and down",
         SplitH = "Split": "Next clip opens from the centre line",
         SplitV = "Split Vertical": "Next clip opens from the horizon",
+        Heart = "Heart": "Next clip grows in a heart",
+        Star = "Star": "Next clip grows in a star",
+        Hexagon = "Hexagon": "Next clip grows in a hexagon",
+        Triangle = "Triangle": "Next clip grows in a triangle",
+        Plus = "Cross": "Next clip grows in a cross",
+        Eye = "Eye": "Opens like an eye",
+        Dots = "Dots": "Growing dots fill the picture",
+        DiamondGrid = "Diamond Grid": "Growing diamonds fill the picture",
+        RandomBlocks = "Random Blocks": "Blocks switch over in random order",
     ],
     "Zoom & Spin" => [
         ZoomIn = "Zoom In": "Push into the picture and through",
@@ -82,6 +101,36 @@ kinds! {
         Squeeze = "Squeeze": "Squeezes sideways into the next clip",
         Stretch = "Stretch": "Stretches wide and blends",
     ],
+    "Blur & Light" => [
+        BlurDissolve = "Blur Dissolve": "Goes out of focus and blends",
+        ZoomBlurIn = "Zoom Blur In": "Fast zoom with streaks into the next clip",
+        ZoomBlurOut = "Zoom Blur Out": "Pulls back with streaks",
+        SpinBlur = "Spin Blur": "Fast turn with rotational blur",
+        LightFlash = "Exposure Flash": "Overexposes, then settles on the next clip",
+        FilmBurn = "Film Burn": "Burning film light at the cut",
+        LightLeak = "Light Leak": "Warm light washes over the cut",
+    ],
+    "Glitch & Distort" => [
+        Glitch = "Glitch": "Digital errors flicker between the clips",
+        RgbSplit = "RGB Split": "Colour channels pull apart and back",
+        Pixelate = "Pixelate": "Turns into large pixels and back",
+        Ripple = "Ripple": "Rings ripple through the picture",
+        Wave = "Wave": "Wavy distortion between the clips",
+        Swirl = "Swirl": "Twists into the next clip",
+        Shake = "Shake": "Hard camera shake at the cut",
+    ],
+    "3D" => [
+        CubeLeft = "Cube Left": "Turns like a cube to the left",
+        CubeRight = "Cube Right": "Turns like a cube to the right",
+        CubeUp = "Cube Up": "Turns like a cube upwards",
+        CubeDown = "Cube Down": "Turns like a cube downwards",
+        FlipH = "Flip": "Flips over like a card",
+        FlipV = "Flip Vertical": "Flips over top to bottom",
+        DoorOpen = "Door Open": "Swings open like a door",
+        DoorClose = "Door Close": "Next clip swings shut like a door",
+        FallBack = "Fall Back": "Tips over backwards",
+        SwingIn = "Swing In": "Next clip swings down from the top",
+    ],
 }
 
 impl TransitionKind {
@@ -89,7 +138,8 @@ impl TransitionKind {
         use TransitionKind::*;
         match self {
             CrossDissolve | DipToBlack | DipToWhite | Crossfade => Ease::Linear,
-            WhipLeft | WhipRight => Ease::Sharp,
+            WhipLeft | WhipRight | WhipUp | WhipDown | ZoomBlurIn | ZoomBlurOut | SpinBlur | Shake => Ease::Sharp,
+            GreyFade | DitherDissolve | LumaFade | BlurDissolve | FilmBurn | LightLeak | Glitch | RgbSplit | Pixelate => Ease::Linear,
             Roll => Ease::Out,
             _ => Ease::InOut,
         }

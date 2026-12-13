@@ -109,7 +109,9 @@ fn paint_filmstrip(p: &Painter, clip: &Clip, r: Rect, assets: Option<&MediaAsset
 
 fn paint_waveform(p: &Painter, clip: &Clip, r: Rect, media: Option<&MediaInfo>, assets: Option<&MediaAssets>, ppf: f32, rate: FrameRate) {
     let Some(w) = assets.and_then(|a| a.waveform.as_ref()) else { return };
-    let n = w.channels.len().max(1);
+    // Only the channels this clip plays (split onto speaker tracks).
+    let chans: Vec<usize> = (0..w.channels.len()).filter(|c| clip.channels.is_none_or(|m| *c >= 32 || m & (1 << c) != 0)).collect();
+    let n = chans.len().max(1);
     let lanes = if r.height() / n as f32 >= 7.0 { n } else { 1 };
     let lane_h = r.height() / lanes as f32;
     let gain = db_to_gain(clip.audio.gain_db).min(4.0);
@@ -126,7 +128,7 @@ fn paint_waveform(p: &Painter, clip: &Clip, r: Rect, media: Option<&MediaInfo>, 
         let t0 = src0 + rate.frame_to_secs(0) + ((x - r.left()) / ppf) as f64 * rate.frame_to_secs(1);
         let t1 = t0 + px_secs;
         for lane in 0..lanes {
-            let pk = if lanes == 1 { (0..n).map(|c| w.peak(c, t0, t1)).fold(0.0, f32::max) } else { w.peak(lane, t0, t1) };
+            let pk = if lanes == 1 { chans.iter().map(|c| w.peak(*c, t0, t1)).fold(0.0, f32::max) } else { w.peak(chans[lane], t0, t1) };
             let fade = clip.fade_gain(clip.start as f64 + ((x - r.left()) / ppf) as f64);
             let hh = (pk * gain * fade).min(1.0) * (lane_h * 0.46);
             let cy = r.top() + lane_h * (lane as f32 + 0.5);

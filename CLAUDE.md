@@ -10,6 +10,7 @@ See `docs/gpui-port.md`.
 crates/splice-core     data model, edits, undo, speaker layouts (ChannelLayout = FFmpeg channel mask), PanMatrix
 crates/splice-media    FFmpeg/ffprobe as a subprocess (probe, decode, waveform, thumbnails)
 crates/splice-engine   playback: frame cache, prefetch, mixer, cpal output
+crates/splice-fx       video effects, colour, looks (CPU, same code for viewer and render)
 crates/splice-ui       theme, fonts, icons, logo (shared); `gp/` = the GPUI kit
 apps/splice            editor app (splash → start window → editor); `gx/` = GPUI frontend
 apps/splice-installer  splice-setup (installer), splice-pack (packer); `gx/` = GPUI frontend (`SPLICE_GRAPHICS=egui` for egui)

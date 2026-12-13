@@ -11,6 +11,9 @@ pub(crate) mod effects;
 mod effects_apply;
 pub(crate) mod effects_preview;
 pub mod encoders;
+pub(crate) mod fx_worker;
+pub(crate) mod fx_preview;
+pub(crate) mod inspector_fx;
 pub mod export;
 pub mod render;
 mod generators;
@@ -93,6 +96,9 @@ pub struct Editor {
     inspector_sections: std::collections::HashMap<String, bool>,
     pub meters: mixer::MeterDisplay,
     pub layers: compositor::LayerTextures,
+    /// Background effects for the viewer (started on first use).
+    pub fx: Option<fx_worker::FxWorker>,
+    pub thumbs: fx_preview::Thumbs,
     pub deliver: deliver::DeliverState,
     pub designer: crate::layouts::LayoutDesigner,
     pub pool: media_pool::PoolState,
@@ -132,6 +138,8 @@ impl Editor {
             inspector_sections: Default::default(),
             meters: mixer::MeterDisplay::default(),
             layers: compositor::LayerTextures::default(),
+            fx: None,
+            thumbs: Default::default(),
             deliver: deliver::DeliverState::new(&project),
             designer: Default::default(),
             pool: media_pool::PoolState::default(),

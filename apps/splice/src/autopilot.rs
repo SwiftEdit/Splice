@@ -166,7 +166,23 @@ impl Autopilot {
                 self.shot(ctx, "12-keyframes.png");
                 self.next();
             }
-            (22, _) if self.waited(1500) => {
+            (22, Stage::Editor(e)) if self.waited(400) => {
+                crate::editor::demo::show_effects(e, "Cinematic");
+                self.next();
+            }
+            (23, Stage::Editor(_)) if self.waited(2500) => {
+                self.shot(ctx, "13-effects.png");
+                self.next();
+            }
+            (24, Stage::Editor(e)) if self.waited(400) => {
+                crate::editor::demo::show_effects(e, "Retro & Glitch");
+                self.next();
+            }
+            (25, Stage::Editor(_)) if self.waited(2500) => {
+                self.shot(ctx, "14-video-effects.png");
+                self.next();
+            }
+            (26, _) if self.waited(1500) => {
                 ctx.send_viewport_cmd(egui::ViewportCommand::Close);
                 return false;
             }

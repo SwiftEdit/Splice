@@ -2,7 +2,7 @@
 //! viewer (transforms, keyframes, fades, transitions) and pipes the pictures
 //! into FFmpeg, which encodes them together with the surround mix.
 
-pub(crate) mod raster;
+pub mod raster;
 mod source;
 
 use super::export::{audio_graph, encoder_args, ExportSettings};
@@ -99,12 +99,12 @@ fn run(ffmpeg: &std::path::Path, project: &Project, s: &ExportSettings, state: &
         let mut images: Vec<Arc<Vec<u8>>> = Vec::new();
         let mut owners: Vec<Option<(usize, usize, usize)>> = Vec::new();
         for track in tl.tracks_of(TrackKind::Video).filter(|t| t.enabled) {
-            let (pieces, a, b) = match tl.layer_at(track.id, ff) {
-                Some(Layer::Clip(c)) => (vec![Piece { src: Src::A, clip: None, m: Affine::IDENTITY, alpha: 1.0 }], Some(c), None),
-                Some(Layer::Mix { a, b, kind, t }) => (splice_core::shapes::pieces(kind, t, tsize.0, tsize.1), a, Some(b)),
+            let (pieces, a, b, (fx_a, fx_b)) = match tl.layer_at(track.id, ff) {
+                Some(Layer::Clip(c)) => (vec![Piece { src: Src::A, clip: None, m: Affine::IDENTITY, alpha: 1.0 }], Some(c), None, (vec![], vec![])),
+                Some(Layer::Mix { a, b, kind, t }) => (splice_core::shapes::pieces(kind, t, tsize.0, tsize.1), a, Some(b), splice_core::transition_fx::source_fx(kind, t)),
                 None => continue,
             };
-            let mut pic = |c: Option<&Clip>| {
+            let mut pic = |c: Option<&Clip>, extra: Vec<splice_core::Fx>| {
                 let c = c?;
                 let info = project.media(c.media).filter(|m| m.has_video())?;
                 let src = match sources.entry(c.id) {
@@ -115,12 +115,16 @@ fn run(ffmpeg: &std::path::Path, project: &Project, s: &ExportSettings, state: &
                         v.insert(ClipSource::open(info, c.source_frame(r0), r1 - r0, fps, size).ok()?)
                     }
                 };
-                let img = src.frame(c.source_frame(f))?;
+                let mut img = src.frame(c.source_frame(f))?;
+                let recipe = splice_fx::Recipe::for_clip(c, ff, fps, extra);
+                if !recipe.is_empty() {
+                    img = Arc::new(splice_fx::apply(&img, src.w, src.h, &recipe));
+                }
                 images.push(img);
                 Some((clip_picture(c, info, tsize, ff), (images.len() - 1, src.w, src.h)))
             };
-            let pa = pic(a);
-            let pb = pic(b);
+            let pa = pic(a, fx_a);
+            let pb = pic(b, fx_b);
             for mut poly in resolve(&pieces, pa.as_ref().map(|p| &p.0), pb.as_ref().map(|p| &p.0), tsize) {
                 poly.pts.iter_mut().for_each(|p| *p = out_scale.apply(*p));
                 owners.push(match poly.src {

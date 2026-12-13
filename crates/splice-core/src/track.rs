@@ -59,13 +59,16 @@ impl Track {
         }
     }
 
-    /// How a clip with `src` channels lands on the track's bus.
-    pub fn clip_matrix(&self, src: ChannelLayout, bus: ChannelLayout, pan: &SurroundPan) -> PanMatrix {
-        let Some(sp) = self.routed(bus) else { return PanMatrix::build(src, bus, pan) };
-        let mut m = PanMatrix::zero(src.channels(), bus.channels());
+    /// How a clip with `src` channels lands on the track's bus. `channels`
+    /// limits the source channels that play (bit i = channel i).
+    pub fn clip_matrix(&self, src: ChannelLayout, bus: ChannelLayout, pan: &SurroundPan, channels: Option<u32>) -> PanMatrix {
+        let Some(sp) = self.routed(bus) else { return PanMatrix::build(src, bus, pan).keep_sources(channels) };
+        let n = src.channels();
+        let on = |s: usize| channels.is_none_or(|m| s >= 32 || m & (1 << s) != 0);
+        let mut m = PanMatrix::zero(n, bus.channels());
         let idx = bus.speakers().iter().position(|s| *s == sp).unwrap_or(0);
-        let g = 1.0 / (src.channels().max(1) as f32).sqrt();
-        for s in 0..src.channels() {
+        let g = 1.0 / ((0..n).filter(|s| on(*s)).count().max(1) as f32).sqrt();
+        for s in (0..n).filter(|s| on(*s)) {
             m.gains[idx * m.src + s] = g;
         }
         m

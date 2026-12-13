@@ -121,7 +121,16 @@ impl Editor {
                 placed.push(tl.place_clip(c));
             }
             let wants_audio = info.has_audio() && (target_kind != Some(TrackKind::Video) || link.is_some());
-            if wants_audio {
+            // Speaker tracks: the file is split, each channel onto its speaker.
+            let audio_target = target.and_then(|t| tl.track(t)).filter(|t| t.kind == TrackKind::Audio);
+            let on_speaker = audio_target.is_none_or(|t| t.routed(tl.master_layout).is_some());
+            let split = wants_audio && tl.uses_speaker_tracks() && on_speaker && !(layout.channels() == 1 && audio_target.is_some());
+            if split {
+                let mut c = Clip::new(media, TrackId::new(), &info.name, frame, len);
+                c.source_in = src_in;
+                c.link = link;
+                placed.extend(tl.place_on_speakers(c, layout));
+            } else if wants_audio {
                 let track = match target_kind {
                     Some(TrackKind::Audio) => target.unwrap(),
                     _ => pick_audio_track(tl, layout, frame, frame + len),
@@ -235,7 +244,13 @@ impl Editor {
             Target::NewTrack => {
                 self.add_track(TrackKind::Audio, layout);
             }
-            Target::Master => self.edit("Master Format", |tl| tl.master_layout = layout),
+            Target::Master => self.edit("Master Format", |tl| {
+                let speakers = tl.uses_speaker_tracks();
+                tl.master_layout = layout;
+                if speakers {
+                    tl.sync_speaker_tracks();
+                }
+            }),
             Target::Export => self.deliver.settings.audio_layout = layout,
         }
         self.toast(format!("{} · {}", crate::layouts::display_name(layout), layout.badge()));
