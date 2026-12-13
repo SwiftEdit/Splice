@@ -8,6 +8,7 @@ pub const RULER_H: f32 = 30.0;
 pub const SCROLLBAR_H: f32 = 10.0;
 const GROUP_GAP: f32 = 6.0;
 
+#[derive(Clone, Copy, Debug)]
 pub struct Geometry {
     pub corner: Rect,
     pub ruler: Rect,
@@ -115,12 +116,21 @@ impl TimelineView {
         let area = g.tracks.union(g.ruler).union(g.headers);
         let Some(pos) = ui.input(|i| i.pointer.hover_pos()).filter(|p| area.contains(*p)) else { return };
         let (scroll, zoom, mods) = ui.input(|i| (i.smooth_scroll_delta, i.zoom_delta(), i.modifiers));
-        if zoom != 1.0 || (mods.command && scroll.y != 0.0) {
+        self.scroll_by(pos, scroll, zoom, mods.command, mods.shift, g, rows);
+    }
+
+    /// Wheel input over the timeline at `pos`: zoom (`zoom` factor, or
+    /// command + vertical scroll), horizontal scroll (shift or sideways
+    /// wheel) or vertical scroll. `scroll` is positive when content moves
+    /// down / right.
+    #[allow(clippy::too_many_arguments)]
+    pub fn scroll_by(&mut self, pos: Pos2, scroll: Vec2, zoom: f32, command: bool, shift: bool, g: &Geometry, rows: &[Row]) {
+        if zoom != 1.0 || (command && scroll.y != 0.0) {
             let f = if zoom != 1.0 { zoom } else { (scroll.y * 0.004).exp() };
             let anchor = self.frame_at(pos.x, g.tracks.left());
             self.zoom_by(f);
             self.scroll_x = (anchor as f32 * self.ppf - (pos.x - g.tracks.left())).max(0.0);
-        } else if mods.shift || scroll.x.abs() > scroll.y.abs() {
+        } else if shift || scroll.x.abs() > scroll.y.abs() {
             let d = if scroll.x != 0.0 { scroll.x } else { scroll.y };
             self.scroll_x = (self.scroll_x - d).max(0.0);
         } else if scroll.y != 0.0 {
@@ -128,16 +138,21 @@ impl TimelineView {
             self.scroll_y = (self.scroll_y - scroll.y).clamp(0.0, max);
         }
     }
+
+    /// Scrollbar thumb and the scrollable width in pixels.
+    pub fn scroll_thumb(&self, tl: &Timeline, g: &Geometry) -> (Rect, f32) {
+        let total = (tl.duration() as f32 * self.ppf + g.tracks.width() * 0.5).max(g.tracks.width());
+        let frac = (g.tracks.width() / total).min(1.0);
+        let w = (g.scrollbar.width() * frac).max(30.0);
+        let x = g.scrollbar.left() + (self.scroll_x / total) * g.scrollbar.width();
+        (Rect::from_min_size(Pos2::new(x, g.scrollbar.top() + 2.0), Vec2::new(w, g.scrollbar.height() - 4.0)), total)
+    }
 }
 
 pub fn scrollbar(e: &mut Editor, ui: &mut Ui, g: &Geometry) {
     let p = ui.painter();
     p.rect_filled(g.scrollbar, CornerRadius::ZERO, theme::BG);
-    let total = (e.project.timeline.duration() as f32 * e.tl_view.ppf + g.tracks.width() * 0.5).max(g.tracks.width());
-    let frac = (g.tracks.width() / total).min(1.0);
-    let w = (g.scrollbar.width() * frac).max(30.0);
-    let x = g.scrollbar.left() + (e.tl_view.scroll_x / total) * g.scrollbar.width();
-    let thumb = Rect::from_min_size(Pos2::new(x, g.scrollbar.top() + 2.0), Vec2::new(w, g.scrollbar.height() - 4.0));
+    let (thumb, total) = e.tl_view.scroll_thumb(&e.project.timeline, g);
     let resp = ui.interact(g.scrollbar, ui.scope_id().with("tl-scroll"), Sense::drag());
     p.rect_filled(thumb, CornerRadius::same(3), if resp.dragged() { theme::TEXT_DIM } else { theme::BG_HOVER });
     if resp.dragged() {

@@ -1,7 +1,7 @@
 //! The main editing window.
 
 mod animate;
-mod assets;
+pub(crate) mod assets;
 mod commands;
 mod curve;
 pub(crate) mod compositor;
@@ -23,7 +23,7 @@ pub mod prefs;
 mod pagebar;
 mod shortcuts;
 mod surround_pad;
-mod timeline;
+pub(crate) mod timeline;
 mod topbar;
 pub(crate) mod viewer;
 

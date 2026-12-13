@@ -11,7 +11,7 @@ mod animate;
 mod compositor;
 mod curve;
 mod deliver;
-mod effects;
+pub(crate) mod effects;
 mod effects_preview;
 mod inspector;
 mod inspector_video;
@@ -78,6 +78,8 @@ pub struct EditorView {
     pub focus: FocusHandle,
     /// Viewer images and drags.
     pub viewer: viewer::ViewerState,
+    /// Timeline UI state (mouse press, menus, drop hover, filmstrip images).
+    pub tl: timeline::TimelineUi,
     /// Pending "redraw soon" while nothing moves (egui `request_repaint_after`).
     idle_redraw: Option<Task<()>>,
     /// Preferences changed but not written yet.
@@ -102,14 +104,14 @@ pub fn open(cx: &mut gpui::App, project: Project, demo: Option<PathBuf>) {
             opts.window_bounds = Some(gpui::WindowBounds::Maximized(b));
         }
     }
-    let _ = cx.open_window(opts, |window, cx| {
+    cx.open_window(opts, |window, cx| {
         let editor = Editor::new(project, &cx.global::<Shell>().settings, demo);
         cx.new(|cx| {
             let focus = cx.focus_handle();
             window.focus(&focus, cx);
-            EditorView { e: editor, sizes: PanelSizes::default(), focus, viewer: Default::default(), idle_redraw: None, prefs_save: None, pool_ui: Default::default() }
+            EditorView { e: editor, sizes: PanelSizes::default(), focus, viewer: Default::default(), tl: Default::default(), idle_redraw: None, prefs_save: None, pool_ui: Default::default() }
         })
-    });
+    }).detach_and_log_err(cx);
 }
 
 impl EditorView {

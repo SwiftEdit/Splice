@@ -14,7 +14,7 @@ pub struct SplashView {
 
 pub fn open(cx: &mut App) {
     let opts = super::window_options(cx, (SIZE[0], SIZE[1]), false);
-    let _ = cx.open_window(opts, |_, cx| cx.new(|_| SplashView { splash: Splash::new(), done: false }));
+    cx.open_window(opts, |_, cx| cx.new(|_| SplashView { splash: Splash::new(), done: false })).detach_and_log_err(cx);
 }
 
 impl Render for SplashView {

@@ -53,25 +53,38 @@ pub fn add_track_menu(e: &mut Editor, ui: &mut Ui) {
     let master = e.project.timeline.master_layout;
     let text = format!("{}  One Track per Speaker · {} ({} tracks)", icons::SPEAKER, master.badge(), master.channels());
     if ui.button(text).on_hover_text("Adds a mono track for every speaker of the master format. Each track plays only on its speaker.").clicked() {
-        e.edit("Add Speaker Tracks", |tl| {
-            let m = tl.master_layout;
-            tl.add_speaker_tracks(m);
-        });
+        add_speaker_tracks(e);
+    }
+}
+
+/// Adds a mono track for every speaker of the master format.
+pub(crate) fn add_speaker_tracks(e: &mut Editor) {
+    e.edit("Add Speaker Tracks", |tl| {
+        let m = tl.master_layout;
+        tl.add_speaker_tracks(m);
+    });
+}
+
+/// Routes a track to one speaker (`Some(bit)`, as mono) or back to normal panning.
+pub(crate) fn set_speaker(e: &mut Editor, id: TrackId, speaker: Option<u8>) {
+    match speaker {
+        None => toggle(e, id, "Track Output", |t| t.speaker = None),
+        Some(bit) => toggle(e, id, "Track Output", |t| {
+            t.speaker = Some(bit);
+            t.layout = ChannelLayout::Mono;
+        }),
     }
 }
 
 /// Picks the single speaker a track plays on (or normal panning).
 fn speaker_menu(e: &mut Editor, ui: &mut Ui, id: TrackId, current: Option<u8>) {
     if ui.selectable_label(current.is_none(), "Normal panning").clicked() {
-        toggle(e, id, "Track Output", |t| t.speaker = None);
+        set_speaker(e, id, None);
     }
     ui.separator();
     for sp in e.project.timeline.master_layout.speakers() {
         if ui.selectable_label(current == Some(sp.bit), format!("{}  ·  {}", sp.label, sp.name)).clicked() {
-            toggle(e, id, "Track Output", |t| {
-                t.speaker = Some(sp.bit);
-                t.layout = ChannelLayout::Mono;
-            });
+            set_speaker(e, id, Some(sp.bit));
         }
     }
 }
@@ -166,7 +179,7 @@ fn layout_badge(e: &mut Editor, ui: &mut Ui, id: TrackId, layout: ChannelLayout)
     egui::Popup::menu(&resp).show(|ui| e.layout_menu(ui, Target::Track(id), Some(layout)));
 }
 
-fn toggle(e: &mut Editor, id: TrackId, label: &str, f: impl FnOnce(&mut splice_core::Track)) {
+pub(crate) fn toggle(e: &mut Editor, id: TrackId, label: &str, f: impl FnOnce(&mut splice_core::Track)) {
     e.edit(label, |tl| {
         if let Some(t) = tl.track_mut(id) {
             f(t);

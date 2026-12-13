@@ -28,14 +28,23 @@ pub struct Shell {
 impl Global for Shell {}
 
 pub fn run(settings: AppSettings) {
-    application().run(move |cx: &mut App| {
+    application().with_quit_mode(gpui::QuitMode::Explicit).run(move |cx: &mut App| {
         splice_ui::gp::setup(cx);
         cx.set_global(Shell { settings, boot: BootReport::default(), prefs_dirty: false });
         // Quit once the last window is gone.
+        // Quit once the last window is gone. Stage switches close one window
+        // while the next is still opening (`open_window` is a task), so look
+        // again a moment later.
         cx.on_window_closed(|cx, _| {
-            if cx.windows().is_empty() {
-                cx.quit();
-            }
+            cx.spawn(async |cx| {
+                cx.background_executor().timer(std::time::Duration::from_millis(800)).await;
+                let _ = cx.update(|cx| {
+                    if cx.windows().is_empty() {
+                        cx.quit();
+                    }
+                });
+            })
+            .detach();
         })
         .detach();
         splash::open(cx);

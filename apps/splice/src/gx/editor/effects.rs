@@ -18,7 +18,6 @@ use splice_ui::icons;
 /// `crate::editor::effects::apply`.
 #[derive(Clone, Debug)]
 pub struct DragEffect {
-    #[allow(dead_code)] // read by the timeline drop target
     pub fx: Effect,
     /// Shown next to the cursor while dragging.
     pub name: SharedString,

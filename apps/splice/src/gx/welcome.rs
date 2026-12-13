@@ -20,14 +20,15 @@ pub struct WelcomeView {
 
 pub fn open(cx: &mut App) {
     let opts = super::window_options(cx, (SIZE[0], SIZE[1]), false);
-    let _ = cx.open_window(opts, |window, cx| {
+    cx.open_window(opts, |window, cx| {
         let info = crate::app::boot_info(&cx.global::<Shell>().boot);
         let new_project = cx.new(|cx| NewProjectView::new(window, cx));
         cx.new(|cx| {
             cx.observe(&new_project, |_, _, cx| cx.notify()).detach();
             WelcomeView { welcome: Welcome::new(crate::app::demo_dir(), info), new_project }
         })
-    });
+    })
+    .detach_and_log_err(cx);
 }
 
 impl WelcomeView {
