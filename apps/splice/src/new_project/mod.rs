@@ -62,7 +62,13 @@ impl NewProjectDialog {
         self.open = true;
         self.name = "Summer Coast".into();
         self.size = Some(3);
-        self.master = ChannelLayout::Surround714;
+        self.set_master(ChannelLayout::Surround714);
+    }
+
+    /// Surround masters start with one track per speaker.
+    fn set_master(&mut self, l: ChannelLayout) {
+        self.master = l;
+        self.speaker_tracks = l.is_surround();
     }
 
     fn frame_size(&self) -> (u32, u32) {

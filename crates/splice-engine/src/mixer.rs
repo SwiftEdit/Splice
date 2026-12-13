@@ -85,8 +85,8 @@ impl Mixer {
                 let Some(entry) = media.get(&clip.media) else { continue };
                 let Some(buf) = entry.audio.as_ref() else { continue };
                 let src_layout = ChannelLayout::from_channels(buf.channels);
-                let m = track.clip_matrix(src_layout, bus, &clip.audio.pan);
-                let meter = PanMatrix::build(src_layout, track.layout, &SurroundPan::default());
+                let m = track.clip_matrix(src_layout, bus, &clip.audio.pan, clip.channels);
+                let meter = PanMatrix::build(src_layout, track.layout, &SurroundPan::default()).keep_sources(clip.channels);
                 let src_off = rate.frame_to_sample(clip.source_in) as f64;
                 let gain = db_to_gain(clip.audio.gain_db);
                 let nch = buf.channels.min(m.src).min(MAX_CH);

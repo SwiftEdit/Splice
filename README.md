@@ -35,9 +35,12 @@ System Settings > Privacy & Security > Open Anyway.
   presets. 3D panner with height and LFE send, per-channel meters, multichannel
   files automatically get a matching track. Fader and panner moves are
   smoothed, so dragging them during playback does not click.
-- **One audio track per speaker:** a new project (or *Add Track > One Track
-  per Speaker*) can create a mono track for every speaker of the layout; each
-  track plays only on its own channel.
+- **One audio track per speaker:** a new surround project (or *Add Track >
+  One Track per Speaker*) creates a mono track for every speaker of the
+  layout, e.g. 8 tracks for 7.1. Files are split by channel onto these tracks
+  (stereo on L and R, mono on C, 5.1 on its six speakers; channels the layout
+  lacks fold onto the nearest speaker). The parts stay linked. Changing the
+  master format adds the tracks for new speakers.
 - **Transitions:** 90 transitions between clips in eight groups (Dissolves,
   Wipes, Slides, Shapes, Zoom & Spin, Blur & Light, Glitch & Distort, 3D),
   for example Blur Dissolve, Film Burn, Light Leak, Glitch, Pixelate, Cube,

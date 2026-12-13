@@ -18,6 +18,7 @@ pub mod package;
 pub mod pan;
 pub mod project;
 pub mod speaker;
+pub mod speaker_split;
 pub mod time;
 pub mod timeline;
 pub mod track;

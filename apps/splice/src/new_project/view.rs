@@ -15,7 +15,7 @@ impl NewProjectDialog {
         if let Some((target, l)) = self.designer.show(ctx) {
             match target {
                 Target::NewTrack => self.audio_layout = l,
-                _ => self.master = l,
+                _ => self.set_master(l),
             }
         }
         let mut result = None;
@@ -102,7 +102,7 @@ impl NewProjectDialog {
                 let mut pick = None;
                 egui::ComboBox::from_id_salt("np-master").width(220.0).selected_text(text).show_ui(ui, |ui| pick = layouts::menu(ui, Some(self.master)));
                 match pick {
-                    Some(Pick::Layout(l)) => self.master = l,
+                    Some(Pick::Layout(l)) => self.set_master(l),
                     Some(Pick::Custom) => self.designer.open(Target::Master, self.master),
                     None => {}
                 }
@@ -131,7 +131,7 @@ impl NewProjectDialog {
             ui.end_row();
             ui.label("");
             ui.checkbox(&mut self.speaker_tracks, "One audio track per speaker")
-                .on_hover_text("Each track plays on exactly one speaker of the master format, for example L, R, C, LFE, Ls and Rs.");
+                .on_hover_text("Each track plays on exactly one speaker of the master format (L, R, C, LFE, Ls, Rs …). Files are split by channel onto these tracks.");
             ui.end_row();
         });
     }

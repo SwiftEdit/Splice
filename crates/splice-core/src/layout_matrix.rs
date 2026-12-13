@@ -20,6 +20,17 @@ impl PanMatrix {
         self.gains[dst * self.src + src]
     }
 
+    /// Silences every source channel not in `channels` (bit i = channel i).
+    pub fn keep_sources(mut self, channels: Option<u32>) -> Self {
+        let Some(mask) = channels else { return self };
+        for s in (0..self.src.min(32)).filter(|s| mask & (1 << s) == 0) {
+            for d in 0..self.dst {
+                self.gains[d * self.src + s] = 0.0;
+            }
+        }
+        self
+    }
+
     fn add(&mut self, dst: usize, src: usize, g: f32) {
         self.gains[dst * self.src + src] += g;
     }

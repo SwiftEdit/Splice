@@ -77,6 +77,10 @@ pub struct Clip {
     /// Video effects, applied in order after the colour.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub fx: Vec<Fx>,
+    /// Audio: only these source channels play (bit i = channel i).
+    /// Set when a file is split onto speaker tracks.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub channels: Option<u32>,
 }
 
 impl Clip {
@@ -102,6 +106,7 @@ impl Clip {
             color: ColorAdjust::default(),
             look: None,
             fx: Vec::new(),
+            channels: None,
         }
     }
 

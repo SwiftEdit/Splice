@@ -151,7 +151,7 @@ pub fn audio_graph(project: &Project, s: &ExportSettings, first_input: usize) ->
             let Some(info) = project.media(c.media).filter(|m| m.has_audio()) else { continue };
             let Some(i) = input_of(c.media, &mut inputs) else { continue };
             let src_layout = info.audio_layout();
-            let cm = track.clip_matrix(src_layout, bus, &c.audio.pan);
+            let cm = track.clip_matrix(src_layout, bus, &c.audio.pan, c.channels);
             let gain = if c.anim.is_animated(Param::Volume) { 1.0 } else { db_to_gain(c.audio.gain_db) } * db_to_gain(track.gain_db);
             let m: Vec<Vec<f32>> = (0..master.channels())
                 .map(|d| (0..src_layout.channels()).map(|sc| (0..bus.channels()).map(|b| tm.get(d, b) * cm.get(b, sc)).sum::<f32>() * gain).collect())
