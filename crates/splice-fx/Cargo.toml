@@ -1,0 +1,8 @@
+[package]
+name = "splice-fx"
+version.workspace = true
+edition.workspace = true
+description = "Splice video effects: colour, looks, blur, distort, stylize, keying (CPU, shared by viewer and render)"
+
+[dependencies]
+splice-core.workspace = true

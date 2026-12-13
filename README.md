@@ -38,10 +38,24 @@ System Settings > Privacy & Security > Open Anyway.
 - **One audio track per speaker:** a new project (or *Add Track > One Track
   per Speaker*) can create a mono track for every speaker of the layout; each
   track plays only on its own channel.
-- **Transitions:** 47 transitions between clips in five groups (Dissolves,
-  Wipes, Slides, Shapes, Zoom & Spin), with an animated preview in the
-  Effects Library. Drop one on a cut and set its length and curve in the
-  Inspector; the preview and the render show the same picture.
+- **Transitions:** 90 transitions between clips in eight groups (Dissolves,
+  Wipes, Slides, Shapes, Zoom & Spin, Blur & Light, Glitch & Distort, 3D),
+  for example Blur Dissolve, Film Burn, Light Leak, Glitch, Pixelate, Cube,
+  Flip, Door, Heart and Star. Each has an animated preview in the Effects
+  Library. Drop one on a cut and set its length and curve in the Inspector;
+  the preview and the render show the same picture.
+- **Filters:** 37 colour looks in five groups (Natural, Cinematic, Vintage,
+  Black & White, Creative) with a strength slider, plus colour correction:
+  exposure, contrast, saturation, vibrance, temperature, tint, highlights,
+  shadows, fade and hue.
+- **Video effects:** 46 effects in six groups: Blur (gaussian, directional,
+  zoom, spin, tilt-shift, glow ...), Color, Stylize (vignette, film grain,
+  sketch, halftone, mosaic, cinema bars, crop ...), Distort (mirror,
+  kaleidoscope, wave, swirl, lens, camera shake, RGB split ...), Retro &
+  Glitch (glitch, VHS, old film, CRT, light leak ...) and Keying (chroma key,
+  luma key). Effects stack per clip; each can be switched off, reordered and
+  adjusted. They run in Rust on background threads, so the viewer never
+  waits for them, and the render uses the same code.
 - **Keyframes and easing curves:** Zoom, position, rotation, opacity and
   volume can be animated with keyframes. Every keyframe, fade and transition
   has a curve: Linear, Ease In, Ease Out, Smooth, Strong, Overshoot, Bounce,
@@ -75,6 +89,7 @@ System Settings > Privacy & Security > Open Anyway.
 | ![Audio](docs/screenshots/06-audio-page.png) | ![Speaker layout](docs/screenshots/08-speaker-layout.png) |
 | ![Deliver](docs/screenshots/07-deliver.png) | ![Media page](docs/screenshots/10-media-page.png) |
 | ![Transitions](docs/screenshots/11-transitions.png) | ![Keyframes](docs/screenshots/12-keyframes.png) |
+| ![Filters](docs/screenshots/13-effects.png) | ![Video effects](docs/screenshots/14-video-effects.png) |
 | ![Settings](docs/screenshots/09-settings.png) | ![Setup](docs/screenshots/setup-1-welcome.png) |
 
 More in [`docs/screenshots`](docs/screenshots).
@@ -120,6 +135,7 @@ On Windows, run the script in Git Bash and pass the `bin` folder of an LGPL
 | `crates/splice-core` | Data model: timeline, clips, edits, undo, speaker layouts, routing matrices |
 | `crates/splice-media` | FFmpeg as a separate process: probe, video/audio decoding, waveforms, thumbnails |
 | `crates/splice-engine` | Playback: frame cache, look-ahead decoders, surround mixer, audio output (cpal) |
+| `crates/splice-fx` | Video effects, colour and looks on the CPU (shared by viewer and render) |
 | `crates/splice-ui` | Theme, fonts, icons, logo (shared by the app and the installer) |
 | `apps/splice` | The editor (egui/eframe) |
 | `apps/splice-installer` | `splice-setup` (installer) and `splice-pack` (packaging) |

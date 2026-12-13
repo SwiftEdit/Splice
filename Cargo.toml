@@ -5,6 +5,7 @@ members = [
     "crates/splice-media",
     "crates/splice-engine",
     "crates/splice-ui",
+    "crates/splice-fx",
     "apps/splice",
     "apps/splice-installer",
 ]
@@ -21,6 +22,7 @@ splice-core = { path = "crates/splice-core" }
 splice-media = { path = "crates/splice-media" }
 splice-engine = { path = "crates/splice-engine" }
 splice-ui = { path = "crates/splice-ui" }
+splice-fx = { path = "crates/splice-fx" }
 
 eframe = { version = "0.38", default-features = false, features = ["glow", "default_fonts", "x11", "wayland"] }
 egui = "0.38"

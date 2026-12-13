@@ -6,7 +6,7 @@
 use super::generators::Generator;
 use super::Editor;
 use egui::{Align2, CornerRadius, Pos2, Rect, Sense, Ui, Vec2};
-use splice_core::TransitionKind;
+use splice_core::{FxKind, LookKind, TransitionKind};
 use splice_ui::{fonts, icons, theme};
 
 pub use super::effects_apply::apply;
@@ -57,6 +57,8 @@ impl AnimPreset {
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Effect {
     Transition(TransitionKind),
+    Filter(LookKind),
+    Video(FxKind),
     Animate(AnimPreset),
     /// Audio fade (in, out).
     AudioFade(bool, bool),
@@ -73,11 +75,29 @@ pub enum Effect {
 #[derive(Clone, Copy, Debug)]
 pub struct DragEffect(pub Effect);
 
-/// Sidebar: the five transition groups first, then the rest.
+fn fx_groups() -> impl Iterator<Item = &'static (&'static str, &'static [FxKind])> {
+    FxKind::GROUPS.iter().filter(|g| !g.0.is_empty())
+}
+
+/// Sidebar headings and the category index they start at.
+fn headings() -> [(usize, &'static str); 4] {
+    let t = TransitionKind::GROUPS.len();
+    let f = t + LookKind::GROUPS.len();
+    [(0, "TRANSITIONS"), (t, "FILTERS"), (f, "EFFECTS"), (f + fx_groups().count(), "TOOLBOX")]
+}
+
+/// Sidebar: transitions, filters, effects, then the toolbox.
 fn categories() -> Vec<(&'static str, &'static str)> {
     let mut v: Vec<_> = TransitionKind::GROUPS.iter().map(|(g, _)| (icons::TRANSITION, *g)).collect();
+    v.extend(LookKind::GROUPS.iter().map(|(g, _)| (icons::PALETTE, *g)));
+    v.extend(fx_groups().map(|(g, _)| (icons::SPARKLES, *g)));
     v.extend([(icons::KEYFRAMES, "Animations"), (icons::WAVE, "Audio Fades"), (icons::TITLE, "Titles"), (icons::SPARKLES, "Generators"), (icons::WAND, "Video Effects"), (icons::SPEAKER, "Surround FX")]);
     v
+}
+
+/// Index of the library category called `name`.
+pub fn category_index(name: &str) -> Option<usize> {
+    categories().iter().position(|c| c.1 == name)
 }
 
 fn items(cat: usize) -> Vec<(Effect, &'static str, &'static str)> {
@@ -86,7 +106,15 @@ fn items(cat: usize) -> Vec<(Effect, &'static str, &'static str)> {
     if let Some((_, kinds)) = groups.get(cat) {
         return kinds.iter().map(|k| (Transition(*k), k.name(), k.description())).collect();
     }
-    match cat - groups.len() {
+    let cat = cat - groups.len();
+    if let Some((_, looks)) = LookKind::GROUPS.get(cat) {
+        return looks.iter().map(|l| (Filter(*l), l.name(), "Colour look, strength in the Inspector")).collect();
+    }
+    let cat = cat - LookKind::GROUPS.len();
+    if let Some((_, kinds)) = fx_groups().nth(cat) {
+        return kinds.iter().map(|k| (Video(*k), k.name(), k.description())).collect();
+    }
+    match cat - fx_groups().count() {
         0 => AnimPreset::ALL.iter().map(|(a, n, d)| (Animate(*a), *n, *d)).collect(),
         1 => vec![(AudioFade(true, true), "Fade In and Out", "Smooth fade at both ends (1 s)"), (AudioFade(true, false), "Fade In", "Smooth fade from silence"), (AudioFade(false, true), "Fade Out", "Smooth fade to silence")],
         2 => vec![(Generate(Generator::Title), "Title", "Centered title"), (Generate(Generator::LowerThird), "Lower Third", "Name bar with accent")],
@@ -111,11 +139,12 @@ pub fn show(e: &mut Editor, ui: &mut Ui) {
     e.effects_category = e.effects_category.min(cats.len() - 1);
     ui.scope_builder(egui::UiBuilder::new().max_rect(side.shrink2(Vec2::new(6.0, 8.0))), |ui| {
         egui::ScrollArea::vertical().id_salt("fx-cats").auto_shrink(false).show(ui, |ui| {
-            ui.label(egui::RichText::new("TRANSITIONS").font(fonts::semibold(10.0)).color(theme::TEXT_FAINT));
             for (i, (icon, label)) in cats.iter().enumerate() {
-                if i == TransitionKind::GROUPS.len() {
-                    ui.add_space(6.0);
-                    ui.label(egui::RichText::new("TOOLBOX").font(fonts::semibold(10.0)).color(theme::TEXT_FAINT));
+                if let Some((_, h)) = headings().iter().find(|h| h.0 == i) {
+                    if i > 0 {
+                        ui.add_space(6.0);
+                    }
+                    ui.label(egui::RichText::new(*h).font(fonts::semibold(10.0)).color(theme::TEXT_FAINT));
                 }
                 let (r, resp) = ui.allocate_exact_size(Vec2::new(ui.available_width(), 22.0), Sense::click());
                 let active = e.effects_category == i;
@@ -157,7 +186,8 @@ fn item(e: &mut Editor, ui: &mut Ui, fx: Effect, name: &str, desc: &str, icon: &
     } else {
         0.42
     };
-    if !super::effects_preview::paint(&p, thumb, fx, t) {
+    let hovered = resp.hovered();
+    if !super::fx_preview::paint(e, ui.ctx(), &p, thumb, fx, hovered) && !super::effects_preview::paint(&p, thumb, fx, t) {
         p.rect_filled(thumb, CornerRadius::same(3), theme::BG_DEEP);
         p.text(thumb.center(), Align2::CENTER_CENTER, icon, fonts::regular(13.0), theme::ACCENT);
     }

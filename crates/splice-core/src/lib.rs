@@ -25,6 +25,11 @@ pub mod transition;
 pub mod transition_kind;
 pub mod shapes;
 pub mod geom;
+pub mod color;
+pub mod fx_kind;
+pub mod transition_fx;
+pub mod shapes_more;
+pub mod shapes_3d;
 
 pub use clip::{Clip, ClipAudio, Transform};
 pub use ids::{ClipId, MediaId, TrackId};
@@ -41,3 +46,5 @@ pub use track::{Track, TrackKind};
 pub use anim::{Animation, Key, Param};
 pub use ease::{Bezier, Ease};
 pub use transition::{Layer, Transition, TransitionKind};
+pub use color::{ColorAdjust, Look, LookKind, Toning};
+pub use fx_kind::{Fx, FxKind, FxParam};

@@ -5,23 +5,23 @@
 use crate::geom::{circle, half_plane, rect, Affine, Piece, Pt, Src};
 use crate::TransitionKind;
 
-fn full(src: Src, alpha: f32) -> Piece {
+pub(crate) fn full(src: Src, alpha: f32) -> Piece {
     Piece { src, clip: None, m: Affine::IDENTITY, alpha }
 }
 
-fn clipped(src: Src, clip: Vec<Pt>) -> Piece {
+pub(crate) fn clipped(src: Src, clip: Vec<Pt>) -> Piece {
     Piece { src, clip: Some(clip), m: Affine::IDENTITY, alpha: 1.0 }
 }
 
-fn moved(src: Src, m: Affine, alpha: f32) -> Piece {
+pub(crate) fn moved(src: Src, m: Affine, alpha: f32) -> Piece {
     Piece { src, clip: None, m, alpha }
 }
 
-fn solid(rgb: [f32; 3], alpha: f32) -> Piece {
+pub(crate) fn solid(rgb: [f32; 3], alpha: f32) -> Piece {
     full(Src::Color(rgb), alpha)
 }
 
-fn smooth(e0: f32, e1: f32, x: f32) -> f32 {
+pub(crate) fn smooth(e0: f32, e1: f32, x: f32) -> f32 {
     let t = ((x - e0) / (e1 - e0)).clamp(0.0, 1.0);
     t * t * (3.0 - 2.0 * t)
 }
@@ -79,7 +79,6 @@ pub fn pieces(kind: TransitionKind, t: f32, w: f32, h: f32) -> Vec<Piece> {
         SlideDown => vec![full(A, 1.0), moved(B, shift(0.0, -(1.0 - t) * h), 1.0)],
         RevealLeft => vec![full(B, 1.0), moved(A, shift(-t * w, 0.0), 1.0)],
         RevealRight => vec![full(B, 1.0), moved(A, shift(t * w, 0.0), 1.0)],
-        WhipLeft | WhipRight => whip(if kind == WhipLeft { -1.0 } else { 1.0 }, tc, w),
         BandSlide => {
             let bh = h / 6.0;
             let mut v = vec![full(A, 1.0)];
@@ -130,6 +129,7 @@ pub fn pieces(kind: TransitionKind, t: f32, w: f32, h: f32) -> Vec<Piece> {
         Grow => vec![full(A, 1.0), moved(B, scale(t.max(0.0)), 1.0)],
         Squeeze => vec![moved(A, Affine::about(c, Affine::scale((1.0 - t).max(0.0), 1.0)), 1.0), moved(B, Affine::about(c, Affine::scale(t.max(0.0), 1.0)), 1.0)],
         Stretch => vec![moved(A, Affine::about(c, Affine::scale(1.0 + 2.0 * t, 1.0)), 1.0 - tc), moved(B, Affine::about(c, Affine::scale(1.0 + 2.0 * (1.0 - t), 1.0)), tc)],
+        _ => crate::shapes_more::pieces(kind, t, w, h),
     }
 }
 
@@ -183,20 +183,6 @@ fn checker(t: f32, w: f32, h: f32) -> Vec<Piece> {
             let (cx, cy) = ((i as f32 + 0.5) * cw, (j as f32 + 0.5) * ch);
             let (hw, hh) = (cw * 0.5 * k + 0.5, ch * 0.5 * k + 0.5);
             v.push(clipped(Src::B, rect(cx - hw, cy - hh, cx + hw, cy + hh)));
-        }
-    }
-    v
-}
-
-/// Push with ghost copies that fade with speed: reads as motion blur.
-fn whip(dir: f32, t: f32, w: f32) -> Vec<Piece> {
-    let speed = (std::f32::consts::PI * t).sin();
-    let mut v = Vec::new();
-    for (src, base) in [(Src::A, dir * t * w), (Src::B, -dir * (1.0 - t) * w)] {
-        v.push(moved(src, Affine::translate(base, 0.0), 1.0));
-        for k in 1..=5 {
-            let off = -dir * k as f32 * 0.035 * w * speed;
-            v.push(moved(src, Affine::translate(base + off, 0.0), 0.28 * speed));
         }
     }
     v

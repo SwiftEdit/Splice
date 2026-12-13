@@ -2631,11 +2631,13 @@ dependencies = [
  "env_logger",
  "image",
  "log",
+ "parking_lot",
  "rfd",
  "serde",
  "serde_json",
  "splice-core",
  "splice-engine",
+ "splice-fx",
  "splice-media",
  "splice-ui",
  "winresource",
@@ -2659,6 +2661,13 @@ dependencies = [
  "parking_lot",
  "splice-core",
  "splice-media",
+]
+
+[[package]]
+name = "splice-fx"
+version = "0.1.0"
+dependencies = [
+ "splice-core",
 ]
 
 [[package]]

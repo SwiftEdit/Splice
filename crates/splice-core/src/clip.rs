@@ -1,5 +1,7 @@
 use crate::anim::{Animation, Param};
+use crate::color::{ColorAdjust, Look};
 use crate::ease::Ease;
+use crate::fx_kind::Fx;
 use crate::transition::Transition;
 use crate::{ClipId, MediaId, SurroundPan, TrackId};
 use serde::{Deserialize, Serialize};
@@ -67,6 +69,14 @@ pub struct Clip {
     /// Transition from the clip before this one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub transition: Option<Transition>,
+    /// Colour correction and look (filter).
+    #[serde(default, skip_serializing_if = "ColorAdjust::is_neutral")]
+    pub color: ColorAdjust,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub look: Option<Look>,
+    /// Video effects, applied in order after the colour.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub fx: Vec<Fx>,
 }
 
 impl Clip {
@@ -89,6 +99,9 @@ impl Clip {
             enabled: true,
             anim: Animation::default(),
             transition: None,
+            color: ColorAdjust::default(),
+            look: None,
+            fx: Vec::new(),
         }
     }
 

@@ -43,6 +43,8 @@ pub fn video_tab(e: &mut Editor, ui: &mut Ui, clip: &Clip) {
     section(ui, "Composite", clip.transform.opacity < 1.0 || clip.anim.is_animated(Param::Opacity), |ui| {
         animate::row(e, ui, clip, Param::Opacity, "Opacity", |v| Slider::new(v, 0.0..=1.0).fixed_decimals(2));
     });
+    super::inspector_fx::color_section(e, ui, clip);
+    super::inspector_fx::fx_section(e, ui, clip);
     section(ui, "Animation", animated, |ui| animate::motion_section(e, ui, clip, &Param::VIDEO));
     fade_section(e, ui, clip);
     transition_section(e, ui, clip);

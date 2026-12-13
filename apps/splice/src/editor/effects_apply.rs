@@ -18,6 +18,24 @@ pub fn apply(e: &mut Editor, fx: Effect, clips: &[ClipId], place: Option<(Option
             }
             e.toast(format!("{} added", kind.name()));
         }
+        Effect::Filter(kind) => {
+            let ids = video_clips(e, clips);
+            e.edit("Filter", |tl| {
+                for c in tl.clips_mut(&ids) {
+                    c.look = Some(splice_core::Look { kind, amount: 1.0 });
+                }
+            });
+            e.toast(format!("Filter {}: strength in the Inspector", kind.name()));
+        }
+        Effect::Video(kind) => {
+            let ids = video_clips(e, clips);
+            e.edit("Add Effect", |tl| {
+                for c in tl.clips_mut(&ids) {
+                    c.fx.push(splice_core::Fx::new(kind));
+                }
+            });
+            e.toast(format!("{} added: adjust it in the Inspector", kind.name()));
+        }
         Effect::AudioFade(fade_in, fade_out) => {
             let ids: Vec<ClipId> = e.project.timeline.with_links(clips).into_iter().filter(|id| is_audio(e, *id)).collect();
             e.edit("Audio Fade", |tl| {
@@ -179,4 +197,9 @@ impl AnimPreset {
             }
         }
     }
+}
+
+/// The video clips among `clips` (and their linked clips).
+fn video_clips(e: &Editor, clips: &[ClipId]) -> Vec<ClipId> {
+    e.project.timeline.with_links(clips).into_iter().filter(|id| !is_audio(e, *id)).collect()
 }

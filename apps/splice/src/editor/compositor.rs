@@ -4,7 +4,10 @@
 use super::Editor;
 use egui::{Color32, ColorImage, Mesh, Painter, Pos2, Rect, TextureHandle, TextureId, TextureOptions, Vec2};
 use splice_core::geom::{clip_picture, resolve, Affine, DrawPoly, Picture, Piece, Src};
-use splice_core::{Clip, Layer, MediaInfo, TrackKind, Transform};
+use super::fx_worker::FxWorker;
+use splice_core::{Clip, Fx, Layer, MediaInfo, TrackKind, Transform};
+use splice_fx::Recipe;
+use std::hash::{Hash, Hasher};
 use splice_media::VideoFrame;
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -68,16 +71,38 @@ pub fn poly_mesh(poly: &DrawPoly, tex: Option<TextureId>, canvas: Rect, scale: f
     mesh
 }
 
-/// Texture for `clip` at timeline frame `f` (cache, else filmstrip, else none).
-fn clip_texture(e: &mut Editor, ctx: &egui::Context, clip: &Clip, info: &MediaInfo, f: i64, slot: &str) -> (Option<TextureId>, bool) {
+/// Texture for `clip` at timeline frame `f` (cache, else filmstrip, else
+/// none), with its colour and effects (plus `extra` from a transition).
+fn clip_texture(e: &mut Editor, ctx: &egui::Context, clip: &Clip, info: &MediaInfo, ff: f64, slot: &str, extra: Vec<Fx>) -> (Option<TextureId>, bool) {
+    let f = ff.floor() as i64;
     let tl_rate = e.project.timeline.rate;
+    let fps = tl_rate.as_f64();
     let mf = e.engine.media_frame_index(info, clip.source_frame(f));
-    let exact = e.engine.has_frame(clip.media, mf);
-    let tex = match e.engine.video_frame(clip.media, mf) {
-        Some(frame) => Some(e.layers.upload(ctx, slot, &frame)),
-        None => e.assets.get(clip.media).and_then(|a| a.strip_at(tl_rate.frame_to_secs(clip.source_frame(f).max(0)))).map(|t| t.id()),
+    let mut exact = e.engine.has_frame(clip.media, mf);
+    let Some(frame) = e.engine.video_frame(clip.media, mf) else {
+        let strip = e.assets.get(clip.media).and_then(|a| a.strip_at(tl_rate.frame_to_secs(clip.source_frame(f).max(0)))).map(|t| t.id());
+        return (strip, exact);
     };
-    (tex, exact)
+    let recipe = Recipe::for_clip(clip, ff, fps, extra.clone());
+    if recipe.is_empty() {
+        return (Some(e.layers.upload(ctx, slot, &frame)), exact);
+    }
+    let key = |mf: i64, frame: &VideoFrame, r: &Recipe| {
+        let mut h = std::collections::hash_map::DefaultHasher::new();
+        (clip.media, mf, frame.width, r.key()).hash(&mut h);
+        h.finish()
+    };
+    let worker = e.fx.get_or_insert_with(|| FxWorker::new(ctx.clone()));
+    let (shown, fresh) = worker.get(&format!("{slot}-{:?}", clip.id), key(mf, &frame, &recipe), &frame, recipe);
+    if e.engine.is_playing() {
+        let mf1 = e.engine.media_frame_index(info, clip.source_frame(f + 1));
+        if let Some(next) = e.engine.video_frame(clip.media, mf1) {
+            let r1 = Recipe::for_clip(clip, ff + 1.0, fps, extra);
+            worker.ahead(key(mf1, &next, &r1), &next, r1);
+        }
+    }
+    exact &= fresh;
+    (Some(e.layers.upload(ctx, slot, shown.as_ref().unwrap_or(&frame))), exact)
 }
 
 /// Paints all layers at the playhead, transitions and keyframes included.
@@ -85,7 +110,6 @@ fn clip_texture(e: &mut Editor, ctx: &egui::Context, clip: &Clip, info: &MediaIn
 /// late and a neighbour was held).
 pub fn paint_program(e: &mut Editor, ctx: &egui::Context, painter: &Painter, canvas: Rect) -> bool {
     let tl = e.project.timeline.clone();
-    let f = e.engine.playhead();
     let ff = e.engine.playhead_f64();
     let size = (tl.width as f32, tl.height as f32);
     let scale = canvas.width() / size.0;
@@ -94,20 +118,20 @@ pub fn paint_program(e: &mut Editor, ctx: &egui::Context, painter: &Painter, can
         if !track.enabled {
             continue;
         }
-        let (pieces, a, b) = match tl.layer_at(track.id, ff) {
-            Some(Layer::Clip(c)) => (vec![Piece { src: Src::A, clip: None, m: Affine::IDENTITY, alpha: 1.0 }], Some(c), None),
-            Some(Layer::Mix { a, b, kind, t }) => (splice_core::shapes::pieces(kind, t, size.0, size.1), a, Some(b)),
+        let (pieces, a, b, (fx_a, fx_b)) = match tl.layer_at(track.id, ff) {
+            Some(Layer::Clip(c)) => (vec![Piece { src: Src::A, clip: None, m: Affine::IDENTITY, alpha: 1.0 }], Some(c), None, (vec![], vec![])),
+            Some(Layer::Mix { a, b, kind, t }) => (splice_core::shapes::pieces(kind, t, size.0, size.1), a, Some(b), splice_core::transition_fx::source_fx(kind, t)),
             None => continue,
         };
-        let mut layer = |c: Option<&Clip>, role: &str| -> Option<(Picture, Option<TextureId>)> {
+        let mut layer = |c: Option<&Clip>, role: &str, extra: Vec<Fx>| -> Option<(Picture, Option<TextureId>)> {
             let c = c?;
             let info = e.project.media(c.media).filter(|m| m.has_video())?.clone();
-            let (tex, ok) = clip_texture(e, ctx, c, &info, f, &format!("p{slot}{role}"));
+            let (tex, ok) = clip_texture(e, ctx, c, &info, ff, &format!("p{slot}{role}"), extra);
             exact &= ok;
             Some((clip_picture(c, &info, size, ff), tex))
         };
-        let pa = layer(a, "a");
-        let pb = layer(b, "b");
+        let pa = layer(a, "a", fx_a);
+        let pb = layer(b, "b", fx_b);
         for poly in resolve(&pieces, pa.as_ref().map(|p| &p.0), pb.as_ref().map(|p| &p.0), size) {
             let tex = match poly.src {
                 Src::A => pa.as_ref().and_then(|p| p.1),
