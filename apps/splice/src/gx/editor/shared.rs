@@ -43,6 +43,8 @@ pub fn layout_menu(view: &Entity<EditorView>, target: Target, current: Option<Ch
         Box::new(move |_, cx| {
             view.update(cx, |this, cx| {
                 match pick {
+                    // The Deliver page sets its layout quietly (as in egui).
+                    crate::gx::new_project::LayoutPick::Layout(l) if target == Target::Export => this.e.deliver.settings.audio_layout = l,
                     crate::gx::new_project::LayoutPick::Layout(l) => this.e.apply_layout(target, l),
                     crate::gx::new_project::LayoutPick::Custom => this.e.designer.open(target, current.unwrap_or(ChannelLayout::Surround51)),
                 }
