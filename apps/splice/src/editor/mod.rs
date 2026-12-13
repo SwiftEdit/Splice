@@ -10,7 +10,7 @@ pub mod demo;
 mod effects;
 mod effects_apply;
 mod effects_preview;
-mod encoders;
+pub mod encoders;
 pub mod export;
 pub mod render;
 mod generators;
