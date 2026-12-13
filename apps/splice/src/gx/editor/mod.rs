@@ -7,6 +7,7 @@
 //! Custom-drawn areas use [`editor_canvas`], which paints straight from the
 //! editor state with egui-style geometry.
 
+mod compositor;
 mod deliver;
 mod effects;
 mod inspector;
@@ -19,6 +20,7 @@ mod shortcuts;
 mod timeline;
 mod topbar;
 mod viewer;
+mod viewer_canvas;
 
 use super::Shell;
 use crate::editor::{Editor, EditorRequest, Page};
@@ -68,6 +70,8 @@ pub struct EditorView {
     pub e: Editor,
     pub sizes: PanelSizes,
     pub focus: FocusHandle,
+    /// Viewer images and drags.
+    pub viewer: viewer::ViewerState,
     /// Pending "redraw soon" while nothing moves (egui `request_repaint_after`).
     idle_redraw: Option<Task<()>>,
     /// Preferences changed but not written yet.
@@ -95,7 +99,7 @@ pub fn open(cx: &mut gpui::App, project: Project, demo: Option<PathBuf>) {
         cx.new(|cx| {
             let focus = cx.focus_handle();
             window.focus(&focus, cx);
-            EditorView { e: editor, sizes: PanelSizes::default(), focus, idle_redraw: None, prefs_save: None }
+            EditorView { e: editor, sizes: PanelSizes::default(), focus, viewer: Default::default(), idle_redraw: None, prefs_save: None }
         })
     });
 }
