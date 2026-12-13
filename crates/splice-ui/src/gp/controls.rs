@@ -280,14 +280,22 @@ impl RenderOnce for DragValue {
 
 /// One entry of a popup menu.
 pub enum MenuItem {
-    Item { label: SharedString, selected: bool, action: Rc<dyn Fn(&mut Window, &mut App)> },
+    Item { label: SharedString, shortcut: Option<SharedString>, selected: bool, action: Rc<dyn Fn(&mut Window, &mut App)> },
     Heading(SharedString),
+    /// Small dim text (explanations under an item).
+    Note(SharedString),
     Separator,
 }
 
 impl MenuItem {
     pub fn item(label: impl Into<SharedString>, selected: bool, action: impl Fn(&mut Window, &mut App) + 'static) -> Self {
-        MenuItem::Item { label: label.into(), selected, action: Rc::new(action) }
+        MenuItem::Item { label: label.into(), shortcut: None, selected, action: Rc::new(action) }
+    }
+
+    /// Menu command with its keyboard shortcut shown on the right.
+    pub fn command(label: impl Into<SharedString>, shortcut: &str, action: impl Fn(&mut Window, &mut App) + 'static) -> Self {
+        let shortcut = (!shortcut.is_empty()).then(|| SharedString::from(shortcut.to_string()));
+        MenuItem::Item { label: label.into(), shortcut, selected: false, action: Rc::new(action) }
     }
 }
 
@@ -309,15 +317,19 @@ pub fn menu_list(items: Vec<MenuItem>, min_width: f32, close: Rc<dyn Fn(&mut Win
         .occlude();
     for (i, item) in items.into_iter().enumerate() {
         list = list.child(match item {
-            MenuItem::Item { label: text, selected, action } => {
+            MenuItem::Item { label: text, shortcut, selected, action } => {
                 let close = close.clone();
                 super::widgets::selectable(("menu-item", i), text, selected)
+                    .w_full()
+                    .gap(px(16.0))
+                    .when_some(shortcut, |el, s| el.child(div().flex_1()).child(label(s, &fonts::body(), theme::TEXT_DIM)))
                     .on_click(move |_, window, cx| {
                         action(window, cx);
                         close(window, cx);
                     })
                     .into_any_element()
             }
+            MenuItem::Note(t) => div().px(px(8.0)).py(px(2.0)).font_id(&fonts::regular(10.5)).text_color(theme::TEXT_FAINT).child(t).into_any_element(),
             MenuItem::Heading(t) => label(t, &fonts::semibold(10.5), theme::TEXT_FAINT).px(px(6.0)).pt(px(6.0)).pb(px(2.0)).into_any_element(),
             MenuItem::Separator => super::widgets::separator().into_any_element(),
         });
@@ -390,6 +402,48 @@ impl RenderOnce for ComboBox {
     }
 }
 
+/// egui `menu_button`: `trigger` opens a menu of `items` below it.
+#[derive(IntoElement)]
+pub struct MenuButton {
+    id: ElementId,
+    trigger: gpui::Div,
+    min_width: f32,
+    items: Box<dyn FnOnce() -> Vec<MenuItem>>,
+}
+
+pub fn menu_button(id: impl Into<ElementId>, trigger: gpui::Div, min_width: f32, items: impl FnOnce() -> Vec<MenuItem> + 'static) -> MenuButton {
+    MenuButton { id: id.into(), trigger, min_width, items: Box::new(items) }
+}
+
+impl RenderOnce for MenuButton {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let open = window.use_keyed_state(self.id.clone(), cx, |_, _| Open(false));
+        let is_open = open.read(cx).0;
+        let (o1, o2) = (open.clone(), open);
+        let trigger = self.trigger.id(self.id.clone()).rounded(px(4.0)).when(is_open, |d| d.bg(theme::BG_WIDGET)).hover(|s| s.bg(theme::BG_HOVER)).on_click(
+            move |_, _, cx| {
+                o1.update(cx, |o, cx| {
+                    o.0 = !o.0;
+                    cx.notify();
+                })
+            },
+        );
+        let mut root = div().relative().child(trigger);
+        if is_open {
+            let close: Rc<dyn Fn(&mut Window, &mut App)> = Rc::new(move |_, cx| {
+                o2.update(cx, |o, cx| {
+                    o.0 = false;
+                    cx.notify();
+                })
+            });
+            let close_out = close.clone();
+            let menu = menu_list((self.items)(), self.min_width, close).on_mouse_down_out(move |_, window, cx| close_out(window, cx));
+            root = root.child(deferred(anchored().anchor(Anchor::TopLeft).snap_to_window().child(div().mt(px(24.0)).child(menu))).with_priority(1));
+        }
+        root
+    }
+}
+
 /// The small ▼ of combo boxes.
 pub fn triangle() -> impl IntoElement {
     paint::paint_canvas(|p, r| {
@@ -438,4 +492,64 @@ pub fn window_frame() -> gpui::Div {
 /// Mouse-down on `el` without passing through (for popups over a canvas).
 pub fn swallow_mouse(el: gpui::Div) -> gpui::Div {
     el.on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+}
+
+// -------------------------------------------------------------- splitter
+
+/// Drag handle between two panels (egui resizable panel edge). The caller
+/// positions it over the boundary; dragging reports the new panel size.
+/// `grow` is +1 when moving right / down makes the panel bigger, -1 else.
+#[derive(IntoElement)]
+pub struct Splitter {
+    id: ElementId,
+    vertical: bool,
+    size: f32,
+    grow: f32,
+    range: RangeInclusive<f32>,
+    on_change: OnChange<f32>,
+}
+
+/// `vertical`: the boundary is a vertical line (dragged sideways).
+pub fn splitter(id: impl Into<ElementId>, vertical: bool, size: f32, grow: f32, range: RangeInclusive<f32>, on_change: impl Fn(f32, &mut Window, &mut App) + 'static) -> Splitter {
+    Splitter { id: id.into(), vertical, size, grow, range, on_change: rc(on_change) }
+}
+
+impl RenderOnce for Splitter {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let drag = window.use_keyed_state(self.id.clone(), cx, |_, _| Drag::default());
+        let (vertical, size, grow, range, on_change) = (self.vertical, self.size, self.grow, self.range, self.on_change);
+        let cursor = if vertical { gpui::CursorStyle::ResizeLeftRight } else { gpui::CursorStyle::ResizeUpDown };
+        let el = canvas(
+            |b, window, _| window.insert_hitbox(b, HitboxBehavior::Normal),
+            move |_, hitbox: Hitbox, window, cx| {
+                let active = drag.read(cx).active;
+                if active || hitbox.is_hovered(window) {
+                    window.set_cursor_style(cursor, &hitbox);
+                }
+                let coord = move |p: gpui::Point<gpui::Pixels>| -> f32 { if vertical { p.x.into() } else { p.y.into() } };
+                let (d1, d2, d3) = (drag.clone(), drag.clone(), drag);
+                window.on_mouse_event(move |ev: &MouseDownEvent, phase, window, cx| {
+                    if phase.bubble() && ev.button == MouseButton::Left && hitbox.is_hovered(window) {
+                        d1.update(cx, |d, _| *d = Drag { active: true, start_x: coord(ev.position), start_value: size as f64 });
+                        cx.stop_propagation();
+                    }
+                });
+                let range = range.clone();
+                window.on_mouse_event(move |ev: &MouseMoveEvent, phase, window, cx| {
+                    let d = d2.read(cx);
+                    if phase.bubble() && d.active && ev.pressed_button == Some(MouseButton::Left) {
+                        let v = (d.start_value as f32 + grow * (coord(ev.position) - d.start_x)).clamp(*range.start(), *range.end());
+                        on_change(v, window, cx);
+                    }
+                });
+                window.on_mouse_event(move |_: &MouseUpEvent, _, _, cx| {
+                    if d3.read(cx).active {
+                        d3.update(cx, |d, _| d.active = false);
+                    }
+                });
+            },
+        )
+        .absolute();
+        if vertical { el.w(px(6.0)).h_full() } else { el.h(px(6.0)).w_full() }
+    }
 }

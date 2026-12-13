@@ -5,6 +5,7 @@
 //! window and closes the previous one.
 
 mod designer;
+mod editor;
 mod new_project;
 mod splash;
 mod welcome;
@@ -79,7 +80,7 @@ pub fn open_welcome(cx: &mut App) {
 
 /// The GPUI editor window exists (false until it is ported).
 pub fn editor_available() -> bool {
-    false
+    true
 }
 
 /// Opens a project in a new editor window.
@@ -88,10 +89,7 @@ pub fn open_editor(cx: &mut App, project: Project, demo: Option<PathBuf>) {
     if let Some(path) = &project.path {
         shell.settings.touch_recent(&project.name, path.clone());
     }
-    // The editor arrives with the next commit; until then the egui frontend
-    // opens projects.
-    let _ = demo;
-    log::warn!("GPUI editor not available yet; use SPLICE_GRAPHICS=egui");
+    editor::open(cx, project, demo);
 }
 
 /// Opens a project file, or tells why it could not be read.
