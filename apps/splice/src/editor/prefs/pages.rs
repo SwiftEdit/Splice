@@ -36,6 +36,14 @@ pub fn show(e: &mut Editor, ui: &mut Ui, page: usize) {
             row(ui, "Track header width", "Width of the track names and controls left of the timeline.", |ui| {
                 ui.add(Slider::new(&mut p.header_width, 150.0..=340.0).suffix(" px").fixed_decimals(0));
             });
+            group(ui, "GRAPHICS");
+            row(ui, "Graphics engine", "Toolkit that draws Splice. Takes effect after a restart.", |ui| {
+                ComboBox::from_id_salt("graphics").selected_text(p.graphics.label()).show_ui(ui, |ui| {
+                    for g in crate::prefs::Graphics::ALL {
+                        ui.selectable_value(&mut p.graphics, g, g.label());
+                    }
+                });
+            });
             group(ui, "STATUS BAR");
             row(ui, "Show output info", "Master format and audio output, bottom right.", |ui| {
                 ui.checkbox(&mut p.status_info, "");

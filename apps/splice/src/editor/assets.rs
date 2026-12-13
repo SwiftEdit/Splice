@@ -3,7 +3,7 @@
 use egui::{ColorImage, TextureHandle, TextureOptions};
 use splice_core::{MediaId, MediaInfo, Project};
 use splice_engine::Engine;
-use splice_media::{AudioBuffer, Filmstrip, Waveform};
+use splice_media::{AudioBuffer, Filmstrip, VideoFrame, Waveform};
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::mpsc::{channel, Receiver, Sender};
@@ -13,6 +13,9 @@ pub const STRIP_SIZE: (u32, u32) = (128, 72);
 
 #[derive(Default)]
 pub struct MediaAssets {
+    /// Filmstrip tiles as decoded pixels (any frontend).
+    pub frames: Vec<VideoFrame>,
+    /// The same tiles as egui textures (egui frontend only, else empty).
     pub strip: Vec<TextureHandle>,
     pub strip_interval: f64,
     pub waveform: Option<Arc<Waveform>>,
@@ -27,11 +30,16 @@ impl MediaAssets {
 
     /// Filmstrip tile closest to a source time.
     pub fn strip_at(&self, secs: f64) -> Option<&TextureHandle> {
-        if self.strip.is_empty() {
+        self.strip.get(self.strip_index(secs)?)
+    }
+
+    /// Index of the filmstrip tile closest to a source time.
+    pub fn strip_index(&self, secs: f64) -> Option<usize> {
+        if self.frames.is_empty() {
             return None;
         }
         let i = if self.strip_interval > 0.0 { (secs / self.strip_interval).max(0.0) as usize } else { 0 };
-        self.strip.get(i.min(self.strip.len() - 1))
+        Some(i.min(self.frames.len() - 1))
     }
 }
 
@@ -98,7 +106,9 @@ impl Assets {
     }
 
     /// Applies finished background work. Returns ids of newly imported media.
-    pub fn poll(&mut self, ctx: &egui::Context, project: &mut Project, engine: &Engine) -> Vec<MediaId> {
+    /// `ctx` is the egui context when egui draws the window (filmstrips then
+    /// also become egui textures).
+    pub fn poll(&mut self, ctx: Option<&egui::Context>, project: &mut Project, engine: &Engine) -> Vec<MediaId> {
         let mut new = Vec::new();
         while let Ok(ev) = self.events.try_recv() {
             match ev {
@@ -128,15 +138,18 @@ impl Assets {
                 Event::Strip(id, strip) => {
                     let a = self.map.entry(id).or_default();
                     a.strip_interval = strip.interval;
-                    a.strip = strip
-                        .frames
-                        .iter()
-                        .enumerate()
-                        .map(|(i, f)| {
-                            let img = ColorImage::from_rgba_unmultiplied([f.width as usize, f.height as usize], &f.rgba);
-                            ctx.load_texture(format!("strip-{}-{i}", id.0), img, TextureOptions::LINEAR)
-                        })
-                        .collect();
+                    if let Some(ctx) = ctx {
+                        a.strip = strip
+                            .frames
+                            .iter()
+                            .enumerate()
+                            .map(|(i, f)| {
+                                let img = ColorImage::from_rgba_unmultiplied([f.width as usize, f.height as usize], &f.rgba);
+                                ctx.load_texture(format!("strip-{}-{i}", id.0), img, TextureOptions::LINEAR)
+                            })
+                            .collect();
+                    }
+                    a.frames = strip.frames;
                     a.video_ready = true;
                 }
                 Event::Done => self.pending -= 1,

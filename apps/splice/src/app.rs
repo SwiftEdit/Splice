@@ -29,12 +29,7 @@ impl SpliceApp {
     }
 
     pub fn goto_welcome(&mut self, ctx: &egui::Context) {
-        let info = vec![
-            ("Media engine".to_string(), self.boot.ffmpeg.as_deref().map(ffmpeg_label).unwrap_or("FFmpeg not found".into())),
-            ("Audio".to_string(), self.boot.audio_device.clone().map(|d| shorten(&d, 22)).unwrap_or("no device".into())),
-            ("Version".to_string(), splice_ui::brand::version_label()),
-        ];
-        self.stage = Stage::Welcome(Welcome::new(demo_dir(), info));
+        self.stage = Stage::Welcome(Welcome::new(demo_dir(), boot_info(&self.boot)));
         ctx.set_zoom_factor(1.0);
         resize_window(ctx, crate::welcome::SIZE.into(), false);
     }
@@ -55,42 +50,20 @@ impl SpliceApp {
 
     fn handle_welcome(&mut self, ctx: &egui::Context, action: WelcomeAction) {
         match action {
-            WelcomeAction::New(spec) => {
-                let mut tl = Timeline::new("Timeline 1", spec.rate, spec.width, spec.height, spec.master);
-                // Replace the default tracks with the ones chosen in the dialog.
-                tl.tracks.clear();
-                (0..spec.video_tracks).for_each(|_| {
-                    tl.add_track(TrackKind::Video, ChannelLayout::Stereo);
-                });
-                if spec.speaker_tracks {
-                    tl.add_speaker_tracks(spec.master);
-                } else {
-                    (0..spec.audio_tracks).for_each(|_| {
-                        tl.add_track(TrackKind::Audio, spec.audio_layout);
-                    });
-                }
-                self.open_editor(ctx, Project::new(spec.name, tl), None);
-            }
+            WelcomeAction::New(spec) => self.open_editor(ctx, project_from_spec(spec), None),
             WelcomeAction::Open(path) => self.open_path(ctx, path),
             WelcomeAction::OpenDialog => {
-                let file = rfd::FileDialog::new().add_filter("Splice Project", &[splice_core::project::PROJECT_EXTENSION]).pick_file();
-                if let Some(path) = file {
+                if let Some(path) = pick_project_file() {
                     self.open_path(ctx, path);
                 }
             }
-            WelcomeAction::Demo(dir) => {
-                let tl = Timeline::new("Summer Coast Edit", splice_core::FrameRate::FPS_25, 1920, 1080, splice_core::ChannelLayout::Surround714);
-                self.open_editor(ctx, Project::new("Splice Demo", tl), Some(dir));
-            }
+            WelcomeAction::Demo(dir) => self.open_editor(ctx, demo_project(), Some(dir)),
         }
     }
 
     fn open_path(&mut self, ctx: &egui::Context, path: PathBuf) {
-        match Project::load(&path) {
-            Ok(p) => self.open_editor(ctx, p, None),
-            Err(e) => {
-                rfd::MessageDialog::new().set_title("Splice").set_description(format!("Could not open project:\n{e}")).show();
-            }
+        if let Some(p) = load_project(&path) {
+            self.open_editor(ctx, p, None);
         }
     }
 }
@@ -108,7 +81,7 @@ impl eframe::App for SpliceApp {
                     next = Some(Box::new(move |app| {
                         app.goto_welcome(&c);
                         // `splice <project.splice>` (file association / "Open with")
-                        if let Some(path) = std::env::args_os().nth(1).map(PathBuf::from).filter(|p| p.is_file()) {
+                        if let Some(path) = cli_project() {
                             app.open_path(&c, path);
                         }
                     }));
@@ -181,14 +154,74 @@ pub fn resize_window(ctx: &egui::Context, size: Vec2, resizable: bool) {
 }
 
 fn window_size_override() -> Option<Vec2> {
+    let (w, h) = window_size_env()?;
+    Some(Vec2::new(w, h))
+}
+
+/// `SPLICE_WINDOW_SIZE=WxH`: fixed editor window size (screenshots).
+pub fn window_size_env() -> Option<(f32, f32)> {
     let v = std::env::var("SPLICE_WINDOW_SIZE").ok()?;
     let (w, h) = v.split_once('x')?;
-    Some(Vec2::new(w.parse().ok()?, h.parse().ok()?))
+    Some((w.parse().ok()?, h.parse().ok()?))
+}
+
+/// Rows of the "SYSTEM" box in the start window.
+pub fn boot_info(boot: &BootReport) -> Vec<(String, String)> {
+    vec![
+        ("Media engine".to_string(), boot.ffmpeg.as_deref().map(ffmpeg_label).unwrap_or("FFmpeg not found".into())),
+        ("Audio".to_string(), boot.audio_device.clone().map(|d| shorten(&d, 22)).unwrap_or("no device".into())),
+        ("Version".to_string(), splice_ui::brand::version_label()),
+    ]
+}
+
+/// A new, empty project as chosen in the New Project dialog.
+pub fn project_from_spec(spec: crate::new_project::NewProjectSpec) -> Project {
+    let mut tl = Timeline::new("Timeline 1", spec.rate, spec.width, spec.height, spec.master);
+    // Replace the default tracks with the ones chosen in the dialog.
+    tl.tracks.clear();
+    (0..spec.video_tracks).for_each(|_| {
+        tl.add_track(TrackKind::Video, ChannelLayout::Stereo);
+    });
+    if spec.speaker_tracks {
+        tl.add_speaker_tracks(spec.master);
+    } else {
+        (0..spec.audio_tracks).for_each(|_| {
+            tl.add_track(TrackKind::Audio, spec.audio_layout);
+        });
+    }
+    Project::new(spec.name, tl)
+}
+
+/// The "Splice Demo" project (its media is built by `editor::demo`).
+pub fn demo_project() -> Project {
+    let tl = Timeline::new("Summer Coast Edit", splice_core::FrameRate::FPS_25, 1920, 1080, splice_core::ChannelLayout::Surround714);
+    Project::new("Splice Demo", tl)
+}
+
+/// Asks for a project file.
+pub fn pick_project_file() -> Option<PathBuf> {
+    rfd::FileDialog::new().add_filter("Splice Project", &[splice_core::project::PROJECT_EXTENSION]).pick_file()
+}
+
+/// Loads a project, or shows why it could not be opened.
+pub fn load_project(path: &std::path::Path) -> Option<Project> {
+    match Project::load(path) {
+        Ok(p) => Some(p),
+        Err(e) => {
+            rfd::MessageDialog::new().set_title("Splice").set_description(format!("Could not open project:\n{e}")).show();
+            None
+        }
+    }
+}
+
+/// The project file given on the command line (file association / "Open with").
+pub fn cli_project() -> Option<PathBuf> {
+    std::env::args_os().nth(1).map(PathBuf::from).filter(|p| p.is_file())
 }
 
 /// Sample media for the "Splice Demo" project (development and screenshots
 /// only, see `scripts/make-demo-media.sh`).
-fn demo_dir() -> Option<PathBuf> {
+pub fn demo_dir() -> Option<PathBuf> {
     std::env::var_os("SPLICE_DEMO_MEDIA").map(PathBuf::from).filter(|d| d.is_dir())
 }
 

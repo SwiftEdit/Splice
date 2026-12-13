@@ -164,17 +164,52 @@ impl Editor {
         self.toast = Some((msg.into(), Instant::now()));
     }
 
-    pub fn ui(&mut self, ui: &mut egui::Ui) {
-        let ctx = ui.ctx().clone();
-        let new_media = self.assets.poll(&ctx, &mut self.project, &self.engine);
+    /// Per-frame work that does not draw anything (both frontends):
+    /// background imports, the demo builder, meters. `egui` is the egui
+    /// context when egui draws the window.
+    pub fn tick(&mut self, egui: Option<&egui::Context>) {
+        let new_media = self.assets.poll(egui, &mut self.project, &self.engine);
         self.place_pending(&new_media);
         if let Some(mut d) = self.demo.take() {
             d.tick(self);
             self.demo = Some(d);
         }
+        self.meters.update(&self.engine);
+    }
+
+    /// Something is moving (playback, scrubbing, imports, demo build): draw
+    /// every frame.
+    pub fn animating(&self) -> bool {
+        self.engine.is_playing() || self.engine.is_scrubbing() || self.assets.busy() || self.demo.as_ref().is_some_and(|d| !d.assembled)
+    }
+
+    /// Imports dropped files into the Master bin.
+    pub fn import_dropped(&mut self, files: Vec<PathBuf>) {
+        if !files.is_empty() {
+            let n = files.len();
+            for f in files {
+                self.assets.import_file(f, "Master");
+            }
+            self.toast(format!("Importing {n} file(s)…"));
+        }
+    }
+
+    /// Current toast message and its opacity (fades out after 3 s).
+    pub fn toast_state(&mut self) -> Option<(String, f32)> {
+        let (msg, at) = self.toast.as_ref()?;
+        let age = at.elapsed().as_secs_f32();
+        if age > 3.0 {
+            self.toast = None;
+            return None;
+        }
+        Some((msg.clone(), (3.0 - age).clamp(0.0, 1.0)))
+    }
+
+    pub fn ui(&mut self, ui: &mut egui::Ui) {
+        let ctx = ui.ctx().clone();
+        self.tick(Some(&ctx));
         shortcuts::handle(self, &ctx);
         self.handle_dropped_files(&ctx);
-        self.meters.update(&self.engine);
 
         Panel::top("topbar").exact_size(topbar::HEIGHT).frame(Frame::NONE.fill(theme::BG)).show(ui, |ui| topbar::show(self, ui));
         Panel::bottom("pagebar").exact_size(40.0).frame(Frame::NONE.fill(theme::BG)).show(ui, |ui| pagebar::show(self, ui));
@@ -195,7 +230,7 @@ impl Editor {
         if self.engine.is_scrubbing() && !ctx.input(|i| i.pointer.any_down()) {
             self.engine.end_scrub();
         }
-        if self.engine.is_playing() || self.engine.is_scrubbing() || self.assets.busy() || self.demo.as_ref().is_some_and(|d| !d.assembled) {
+        if self.animating() {
             ctx.request_repaint();
         } else {
             ctx.request_repaint_after(std::time::Duration::from_millis(120));
@@ -254,23 +289,11 @@ impl Editor {
 
     fn handle_dropped_files(&mut self, ctx: &egui::Context) {
         let files: Vec<PathBuf> = ctx.input(|i| i.raw.dropped_files.iter().map(|f| f.path().to_path_buf()).filter(|p| !p.as_os_str().is_empty()).collect());
-        if !files.is_empty() {
-            let n = files.len();
-            for f in files {
-                self.assets.import_file(f, "Master");
-            }
-            self.toast(format!("Importing {n} file(s)…"));
-        }
+        self.import_dropped(files);
     }
 
     fn paint_toast(&mut self, ctx: &egui::Context) {
-        let Some((msg, at)) = &self.toast else { return };
-        let age = at.elapsed().as_secs_f32();
-        if age > 3.0 {
-            self.toast = None;
-            return;
-        }
-        let alpha = (3.0 - age).clamp(0.0, 1.0);
+        let Some((msg, alpha)) = self.toast_state() else { return };
         egui::Area::new(egui::Id::unique("toast")).anchor(egui::Align2::CENTER_BOTTOM, egui::vec2(0.0, -56.0)).show(ctx, |ui| {
             Frame::popup(ui.style()).fill(theme::BG_HEADER.gamma_multiply(alpha)).show(ui, |ui| {
                 ui.label(egui::RichText::new(msg).color(theme::TEXT.gamma_multiply(alpha)));

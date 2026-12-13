@@ -1,0 +1,13 @@
+[package]
+name = "gpui_platform_web"
+version = "0.3.0"
+edition = "2021"
+publish = false
+description = "Empty stand-in for GPUI's web backend. Splice never targets wasm; the real crate pins unicode-properties =0.1.3, which conflicts with egui."
+
+[features]
+default = ["multithreaded"]
+multithreaded = []
+
+[lib]
+path = "src/lib.rs"

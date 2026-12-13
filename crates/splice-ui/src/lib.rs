@@ -2,6 +2,7 @@
 
 pub mod brand;
 pub mod fonts;
+pub mod gp;
 pub mod icons;
 pub mod theme;
 pub mod widgets;

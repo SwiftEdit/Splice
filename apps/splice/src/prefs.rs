@@ -2,6 +2,34 @@
 
 use serde::{Deserialize, Serialize};
 
+/// The UI toolkit that draws the windows.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Graphics {
+    #[default]
+    Gpui,
+    Egui,
+}
+
+impl Graphics {
+    pub const ALL: [Graphics; 2] = [Graphics::Gpui, Graphics::Egui];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Graphics::Gpui => "GPUI",
+            Graphics::Egui => "egui",
+        }
+    }
+
+    /// `SPLICE_GRAPHICS=egui|gpui` overrides the saved choice.
+    pub fn from_env() -> Option<Self> {
+        match std::env::var("SPLICE_GRAPHICS").ok()?.to_ascii_lowercase().as_str() {
+            "gpui" => Some(Graphics::Gpui),
+            "egui" => Some(Graphics::Egui),
+            _ => None,
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Prefs {
@@ -10,6 +38,8 @@ pub struct Prefs {
     /// Minutes between automatic saves of saved projects (0 = off).
     pub autosave_minutes: u32,
     // Interface
+    /// UI toolkit used at start-up (takes effect after a restart).
+    pub graphics: Graphics,
     /// Size of all text and controls (1.0 = 100 %).
     pub ui_scale: f32,
     pub header_width: f32,
@@ -42,6 +72,7 @@ impl Default for Prefs {
         Self {
             open_maximized: true,
             autosave_minutes: 5,
+            graphics: Graphics::default(),
             ui_scale: 1.0,
             header_width: 206.0,
             status_info: true,
