@@ -14,7 +14,7 @@ version = "0.1.0"
 edition = "2021"
 license = "LicenseRef-SwiftEdit-Proprietary"
 authors = ["SwiftEdit"]
-repository = "https://github.com/swiftedit/swiftedit-video"
+repository = "https://github.com/SwiftEdit/Splice"
 
 [workspace.dependencies]
 splice-core = { path = "crates/splice-core" }
