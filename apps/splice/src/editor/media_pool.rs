@@ -34,7 +34,7 @@ impl Default for PoolState {
     }
 }
 
-fn visible(state: &PoolState, m: &MediaInfo) -> bool {
+pub(crate) fn visible(state: &PoolState, m: &MediaInfo) -> bool {
     let bin_ok = state.smart.is_some() || state.bin == "Master" || m.bin == state.bin;
     let smart_ok = match state.smart {
         None => true,
@@ -205,23 +205,33 @@ fn media_card(e: &mut Editor, ui: &mut Ui, m: &MediaInfo, size: Vec2) {
         ui.menu_button(format!("{}  Move to Bin", icons::FOLDER), |ui| {
             for bin in e.project.bins.clone().into_iter().filter(|b| b != "Master") {
                 if ui.button(&bin).clicked() {
-                    if let Some(m) = e.project.media.iter_mut().find(|m| m.id == id) {
-                        m.bin = bin.clone();
-                    }
+                    move_to_bin(e, id, &bin);
                 }
             }
         });
         ui.separator();
         if ui.button(format!("{}  Remove from Pool", icons::TRASH)).clicked() {
-            if e.project.timeline.clips.iter().any(|c| c.media == id) {
-                e.toast("Clip is used in the timeline. Remove it there first.");
-            } else {
-                e.project.media.retain(|m| m.id != id);
-                e.engine.remove_media(id);
-                e.dirty = true;
-            }
+            remove_from_pool(e, id);
         }
     });
+}
+
+/// Context menu "Move to Bin".
+pub(crate) fn move_to_bin(e: &mut Editor, id: MediaId, bin: &str) {
+    if let Some(m) = e.project.media.iter_mut().find(|m| m.id == id) {
+        m.bin = bin.to_string();
+    }
+}
+
+/// Context menu "Remove from Pool" (refused while the timeline uses it).
+pub(crate) fn remove_from_pool(e: &mut Editor, id: MediaId) {
+    if e.project.timeline.clips.iter().any(|c| c.media == id) {
+        e.toast("Clip is used in the timeline. Remove it there first.");
+    } else {
+        e.project.media.retain(|m| m.id != id);
+        e.engine.remove_media(id);
+        e.dirty = true;
+    }
 }
 
 pub fn elide(s: &str, n: usize) -> String {

@@ -74,13 +74,13 @@ pub enum Effect {
 pub struct DragEffect(pub Effect);
 
 /// Sidebar: the five transition groups first, then the rest.
-fn categories() -> Vec<(&'static str, &'static str)> {
+pub(crate) fn categories() -> Vec<(&'static str, &'static str)> {
     let mut v: Vec<_> = TransitionKind::GROUPS.iter().map(|(g, _)| (icons::TRANSITION, *g)).collect();
     v.extend([(icons::KEYFRAMES, "Animations"), (icons::WAVE, "Audio Fades"), (icons::TITLE, "Titles"), (icons::SPARKLES, "Generators"), (icons::WAND, "Video Effects"), (icons::SPEAKER, "Surround FX")]);
     v
 }
 
-fn items(cat: usize) -> Vec<(Effect, &'static str, &'static str)> {
+pub(crate) fn items(cat: usize) ->Vec<(Effect, &'static str, &'static str)> {
     use Effect::*;
     let groups = TransitionKind::GROUPS;
     if let Some((_, kinds)) = groups.get(cat) {
