@@ -1,13 +1,13 @@
 //! The main editing window.
 
 mod animate;
-mod assets;
+pub(crate) mod assets;
 mod commands;
 mod curve;
 mod compositor;
 mod deliver;
 pub mod demo;
-mod effects;
+pub(crate) mod effects;
 mod effects_apply;
 mod effects_preview;
 mod encoders;
@@ -15,7 +15,7 @@ pub mod export;
 pub mod render;
 mod generators;
 mod inspector;
-mod inspector_video;
+pub(crate) mod inspector_video;
 mod media_pool;
 mod mixer;
 mod package;
@@ -23,7 +23,7 @@ mod prefs;
 mod pagebar;
 mod shortcuts;
 mod surround_pad;
-mod timeline;
+pub(crate) mod timeline;
 mod topbar;
 mod viewer;
 

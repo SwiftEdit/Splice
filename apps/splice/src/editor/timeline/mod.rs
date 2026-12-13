@@ -1,10 +1,10 @@
 //! The timeline panel.
 
 mod clips;
-mod headers;
-mod interact;
-mod layout;
-mod ruler;
+pub(crate) mod headers;
+pub(crate) mod interact;
+pub(crate) mod layout;
+pub(crate) mod ruler;
 mod toolbar;
 
 pub use layout::TimelineView;

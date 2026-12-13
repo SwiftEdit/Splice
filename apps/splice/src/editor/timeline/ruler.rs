@@ -5,7 +5,7 @@ use splice_core::Timecode;
 use splice_ui::{fonts, theme};
 
 /// Major tick spacing in frames for the current zoom.
-fn tick_step(ppf: f32, fps: i64) -> i64 {
+pub(crate) fn tick_step(ppf: f32, fps: i64) -> i64 {
     let candidates = [1, 2, 5, 10, fps, 2 * fps, 5 * fps, 10 * fps, 15 * fps, 30 * fps, 60 * fps, 120 * fps, 300 * fps, 600 * fps, 1800 * fps];
     candidates.into_iter().find(|s| *s as f32 * ppf >= 96.0).unwrap_or(3600 * fps)
 }
@@ -62,7 +62,7 @@ pub fn show(e: &mut Editor, ui: &mut Ui, g: &Geometry) {
     p.line_segment([g.corner.left_bottom(), g.corner.right_bottom()], Stroke::new(1.0, theme::LINE));
 }
 
-fn ruler_ready(e: &Editor, g: &Geometry, view: &super::TimelineView) -> Vec<Option<bool>> {
+pub(crate) fn ruler_ready(e: &Editor, g: &Geometry, view: &super::TimelineView) -> Vec<Option<bool>> {
     let x0 = g.ruler.left();
     let cols = (g.ruler.width() / 3.0) as usize;
     e.engine.ready_map((0..cols).map(|c| view.frame_at(x0 + c as f32 * 3.0, x0).floor() as i64))
