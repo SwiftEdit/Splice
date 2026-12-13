@@ -1,7 +1,7 @@
 //! Window chrome: borderless window with brand sidebar, step list, custom
 //! title bar (drag, minimise, close) and the Back / Next button bar.
 
-use crate::app::{Installer, Step};
+use crate::app::Installer;
 use egui::{Align2, Color32, CornerRadius, Pos2, Rect, RichText, Stroke, Vec2};
 use splice_ui::{brand, fonts, icons, theme};
 
@@ -63,35 +63,16 @@ fn title_bar(ui: &mut egui::Ui, r: Rect) {
 
 fn buttons(app: &mut Installer, ui: &mut egui::Ui) {
     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-        let failed = app.failed();
-        let label = match app.step {
-            Step::Installing if failed => format!("{}  Retry", icons::ROTATE),
-            Step::Welcome if app.is_update() => format!("{}  Update", icons::PACKAGE),
-            Step::Components => format!("{}  Install", icons::PACKAGE),
-            Step::Finished => format!("{}  Finish", icons::CHECK),
-            _ => format!("Next  {}", icons::CHEVRON_RIGHT),
-        };
-        let enabled = if failed { !app.running } else { app.can_continue() };
+        let enabled = app.primary_enabled();
         let fill = if enabled { theme::ACCENT } else { theme::BG_WIDGET };
-        let text = RichText::new(label).font(fonts::semibold(13.0)).color(if enabled { Color32::BLACK } else { theme::TEXT_FAINT });
-        if ui.add_enabled(enabled, egui::Button::new(text).fill(fill).min_size(Vec2::new(132.0, 36.0))).clicked() {
-            if failed {
-                app.retry();
-            } else if app.step == Step::Finished {
-                if app.choices.launch_after {
-                    app.launch();
-                }
-                ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close);
-            } else {
-                app.next();
-            }
+        let text = RichText::new(app.primary_label()).font(fonts::semibold(13.0)).color(if enabled { Color32::BLACK } else { theme::TEXT_FAINT });
+        if ui.add_enabled(enabled, egui::Button::new(text).fill(fill).min_size(Vec2::new(132.0, 36.0))).clicked() && app.primary() {
+            ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close);
         }
-        let locked = matches!(app.step, Step::Welcome | Step::Installing | Step::Finished);
-        if ui.add_enabled(!locked, egui::Button::new("Back").min_size(Vec2::new(96.0, 36.0))).clicked() {
+        if ui.add_enabled(app.back_enabled(), egui::Button::new("Back").min_size(Vec2::new(96.0, 36.0))).clicked() {
             app.back();
         }
-        let busy = app.step == Step::Installing && !failed;
-        if app.step != Step::Finished && ui.add_enabled(!busy, egui::Button::new("Cancel").frame(false)).clicked() {
+        if app.cancel_shown() && ui.add_enabled(app.cancel_enabled(), egui::Button::new("Cancel").frame(false)).clicked() {
             ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close);
         }
     });
