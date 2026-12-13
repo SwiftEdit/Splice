@@ -2,8 +2,8 @@
 //! left, the selected category on the right. The app saves the values when
 //! they change (see `SpliceApp::ui`); most apply immediately.
 
-mod keys;
-mod pages;
+pub mod keys;
+pub mod pages;
 
 use super::Editor;
 use crate::prefs::Prefs;
