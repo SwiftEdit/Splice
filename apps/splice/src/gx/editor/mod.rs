@@ -10,8 +10,10 @@
 mod compositor;
 mod deliver;
 mod effects;
+mod effects_preview;
 mod inspector;
 mod media_pool;
+mod media_pool_card;
 mod mixer;
 mod overlays;
 mod pagebar;
@@ -76,6 +78,8 @@ pub struct EditorView {
     idle_redraw: Option<Task<()>>,
     /// Preferences changed but not written yet.
     prefs_save: Option<Task<()>>,
+    /// Media pool UI state (search field, thumbnails, context menu).
+    pool_ui: media_pool::PoolUi,
 }
 
 impl Focusable for EditorView {
@@ -99,7 +103,7 @@ pub fn open(cx: &mut gpui::App, project: Project, demo: Option<PathBuf>) {
         cx.new(|cx| {
             let focus = cx.focus_handle();
             window.focus(&focus, cx);
-            EditorView { e: editor, sizes: PanelSizes::default(), focus, viewer: Default::default(), idle_redraw: None, prefs_save: None }
+            EditorView { e: editor, sizes: PanelSizes::default(), focus, viewer: Default::default(), idle_redraw: None, prefs_save: None, pool_ui: Default::default() }
         })
     });
 }
