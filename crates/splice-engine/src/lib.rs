@@ -12,7 +12,9 @@
 //! * **Look-ahead prefetch.** Worker threads keep the next seconds after the
 //!   playhead decoded, with persistent sequential decoders per media file.
 //! * **Audio is the master clock** and is fully decoded into RAM, so the audio
-//!   callback never waits on disk or decoders. Video never blocks: if a frame is
+//!   callback never waits on disk or decoders. Scrubbing glides the read
+//!   position after the mouse and every seek is crossfaded, so moving the
+//!   playhead never stutters or clicks. Video never blocks: if a frame is
 //!   late the viewer keeps the nearest decoded frame instead of freezing.
 
 mod cache;
@@ -21,6 +23,7 @@ mod engine;
 mod media_store;
 mod meters;
 mod mixer;
+mod motion;
 mod output;
 mod planner;
 mod prefetch;

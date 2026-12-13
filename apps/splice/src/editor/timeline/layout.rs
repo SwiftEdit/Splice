@@ -5,11 +5,7 @@ use splice_ui::theme;
 
 pub const TOOLBAR_H: f32 = 32.0;
 pub const RULER_H: f32 = 30.0;
-pub const HEADER_W: f32 = 206.0;
 pub const SCROLLBAR_H: f32 = 10.0;
-pub const VIDEO_H: f32 = 60.0;
-pub const AUDIO_H: f32 = 60.0;
-pub const SURROUND_H: f32 = 72.0;
 const GROUP_GAP: f32 = 6.0;
 
 pub struct Geometry {
@@ -35,18 +31,20 @@ impl Row {
     }
 }
 
-/// Video tracks top-down (highest first), then audio tracks.
-pub fn rows(tl: &Timeline) -> Vec<Row> {
+/// Video tracks top-down (highest first), then audio tracks. Heights come
+/// from the settings.
+pub fn rows(tl: &Timeline, prefs: &crate::prefs::Prefs) -> Vec<Row> {
+    let (video_h, audio_h, surround_h) = (prefs.video_track_h.max(30.0), prefs.audio_track_h.max(30.0), prefs.surround_track_h.max(40.0));
     let mut out = Vec::new();
     let mut y = 2.0;
     let video: Vec<_> = tl.tracks_of(TrackKind::Video).collect();
     for t in video.iter().rev() {
-        out.push(Row { track: t.id, kind: TrackKind::Video, y, h: VIDEO_H });
-        y += VIDEO_H + 1.0;
+        out.push(Row { track: t.id, kind: TrackKind::Video, y, h: video_h });
+        y += video_h + 1.0;
     }
     y += GROUP_GAP;
     for t in tl.tracks_of(TrackKind::Audio) {
-        let h = if t.layout.is_surround() { SURROUND_H } else { AUDIO_H };
+        let h = if t.layout.is_surround() && t.speaker.is_none() { surround_h } else { audio_h };
         out.push(Row { track: t.id, kind: TrackKind::Audio, y, h });
         y += h + 1.0;
     }

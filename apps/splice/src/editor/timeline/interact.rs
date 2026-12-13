@@ -50,7 +50,7 @@ fn hit_test(e: &Editor, rows: &[Row], g: &Geometry, pos: Pos2) -> Option<Hit> {
 
 /// Snaps `frame` to the closest edit point/playhead within a few pixels.
 fn snap(e: &Editor, frame: i64, exclude: &[ClipId]) -> i64 {
-    if !e.snapping {
+    if !e.prefs.snapping {
         return frame;
     }
     let mut pts = e.project.timeline.snap_points(exclude);
@@ -260,6 +260,8 @@ fn paint_rows(e: &Editor, ui: &Ui, g: &Geometry, rows: &[Row], tl: &Timeline, fx
                     Drag::Move { ids, .. } | Drag::Trim { ids, .. } => ids.contains(&c.id),
                 }),
                 highlight: fx_hover == Some(c.id),
+                thumbs: e.prefs.thumbnails,
+                waves: e.prefs.waveforms,
             };
             clips::paint(&p, c, cr, row.kind, e.project.media(c.media), e.assets.get(c.media), e.tl_view.ppf, tl.rate, style);
         }

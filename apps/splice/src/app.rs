@@ -18,12 +18,14 @@ pub struct SpliceApp {
     pub settings: AppSettings,
     boot: BootReport,
     autopilot: Option<Autopilot>,
+    /// Preferences changed but not written yet (waits for the mouse release).
+    prefs_dirty: bool,
 }
 
 impl SpliceApp {
     pub fn new(cc: &eframe::CreationContext<'_>) -> Self {
         splice_ui::setup(&cc.egui_ctx);
-        Self { stage: Stage::Splash(Splash::new()), settings: AppSettings::load(), boot: BootReport::default(), autopilot: Autopilot::from_env() }
+        Self { stage: Stage::Splash(Splash::new()), settings: AppSettings::load(), boot: BootReport::default(), autopilot: Autopilot::from_env(), prefs_dirty: false }
     }
 
     pub fn goto_welcome(&mut self, ctx: &egui::Context) {
@@ -33,6 +35,7 @@ impl SpliceApp {
             ("Version".to_string(), splice_ui::brand::version_label()),
         ];
         self.stage = Stage::Welcome(Welcome::new(demo_dir(), info));
+        ctx.set_zoom_factor(1.0);
         resize_window(ctx, crate::welcome::SIZE.into(), false);
     }
 
@@ -42,8 +45,11 @@ impl SpliceApp {
         }
         let editor = Editor::new(project, &self.settings, demo);
         self.stage = Stage::Editor(Box::new(editor));
-        let size = window_size_override().unwrap_or(Vec2::new(1680.0, 980.0));
-        resize_window(ctx, size, true);
+        let size = window_size_override();
+        resize_window(ctx, size.unwrap_or(Vec2::new(1680.0, 980.0)), true);
+        if size.is_none() && self.settings.prefs.open_maximized {
+            ctx.send_viewport_cmd(ViewportCommand::Maximized(true));
+        }
         ctx.send_viewport_cmd(ViewportCommand::Title("Splice".into()));
     }
 
@@ -56,9 +62,13 @@ impl SpliceApp {
                 (0..spec.video_tracks).for_each(|_| {
                     tl.add_track(TrackKind::Video, ChannelLayout::Stereo);
                 });
-                (0..spec.audio_tracks).for_each(|_| {
-                    tl.add_track(TrackKind::Audio, spec.audio_layout);
-                });
+                if spec.speaker_tracks {
+                    tl.add_speaker_tracks(spec.master);
+                } else {
+                    (0..spec.audio_tracks).for_each(|_| {
+                        tl.add_track(TrackKind::Audio, spec.audio_layout);
+                    });
+                }
                 self.open_editor(ctx, Project::new(spec.name, tl), None);
             }
             WelcomeAction::Open(path) => self.open_path(ctx, path),
@@ -111,10 +121,18 @@ impl eframe::App for SpliceApp {
                 }
             }
             Stage::Editor(e) => {
+                if ctx.zoom_factor() != e.prefs.ui_scale {
+                    ctx.set_zoom_factor(e.prefs.ui_scale);
+                }
                 e.ui(ui);
-                if e.viewer_snap != self.settings.viewer_snap {
-                    self.settings.viewer_snap = e.viewer_snap;
+                if e.prefs != self.settings.prefs {
+                    e.apply_prefs(&self.settings.prefs);
+                    self.settings.prefs = e.prefs.clone();
+                    self.prefs_dirty = true;
+                }
+                if self.prefs_dirty && !ctx.input(|i| i.pointer.any_down()) {
                     self.settings.save();
+                    self.prefs_dirty = false;
                 }
                 match e.take_request() {
                     Some(EditorRequest::CloseProject) => {

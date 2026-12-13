@@ -64,7 +64,7 @@ impl Shared {
     }
 
     pub fn playhead(&self, tl: &Timeline) -> i64 {
-        tl.rate.sample_to_frame(self.clock.position() as i64)
+        tl.rate.sample_to_frame(self.clock.display_position() as i64)
     }
 
     pub fn plan(&self) -> Plan {
@@ -196,6 +196,30 @@ impl Engine {
         self.shared.wake_workers();
     }
 
+    /// Drag the playhead: picture jumps, audio glides after it (tape scrub).
+    /// Call every frame while the mouse button is down, then `end_scrub`.
+    pub fn scrub(&self, frame: i64) {
+        let tl = self.shared.timeline.load();
+        self.shared.clock.set_scrub(Some(tl.rate.frame_to_sample(frame.max(0)) as f64));
+        self.shared.wake_workers();
+    }
+
+    pub fn end_scrub(&self) {
+        if self.is_scrubbing() {
+            self.shared.clock.set_scrub(None);
+            self.shared.wake_workers();
+        }
+    }
+
+    pub fn is_scrubbing(&self) -> bool {
+        self.shared.clock.scrub_target().is_some()
+    }
+
+    /// Hear the audio while dragging the playhead.
+    pub fn set_scrub_audio(&self, on: bool) {
+        self.shared.clock.set_scrub_audio(on);
+    }
+
     pub fn playhead(&self) -> i64 {
         self.shared.playhead(&self.shared.timeline.load())
     }
@@ -203,7 +227,7 @@ impl Engine {
     /// Exact playhead in (fractional) timeline frames, for smooth fades.
     pub fn playhead_f64(&self) -> f64 {
         let tl = self.shared.timeline.load();
-        self.shared.clock.position() * tl.rate.as_f64() / SAMPLE_RATE as f64
+        self.shared.clock.display_position() * tl.rate.as_f64() / SAMPLE_RATE as f64
     }
 
     // ---- video --------------------------------------------------------------
@@ -254,6 +278,12 @@ impl Engine {
     pub fn set_cache_budget(&self, bytes: usize) {
         self.shared.settings.lock().cache_bytes = bytes;
         self.shared.cache.set_budget(bytes);
+    }
+
+    /// Seconds decoded ahead of the playhead.
+    pub fn set_lookahead(&self, secs: f64) {
+        self.shared.settings.lock().lookahead_secs = secs.clamp(1.0, 20.0);
+        self.shared.wake_workers();
     }
 
     pub fn settings(&self) -> EngineSettings {

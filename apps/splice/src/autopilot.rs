@@ -133,6 +133,7 @@ impl Autopilot {
                 e.designer = Default::default();
                 e.page = Page::Edit;
                 e.settings_open = true;
+                e.settings_page = std::env::var("SPLICE_SETTINGS_PAGE").ok().and_then(|v| v.parse().ok()).unwrap_or(2);
                 self.next();
             }
             (15, Stage::Editor(_)) if self.waited(1000) => {

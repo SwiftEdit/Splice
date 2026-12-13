@@ -57,3 +57,18 @@ fn badges_and_ffmpeg_names() {
     assert_eq!(L::Mono.labels(), vec!["M"]);
     assert_eq!(L::from_channels(12), L::Surround714);
 }
+
+#[test]
+fn speaker_tracks_feed_only_their_speaker() {
+    let mut tl = crate::Timeline::new("t", crate::FrameRate::FPS_25, 1920, 1080, ChannelLayout::Surround51);
+    let ids = tl.add_speaker_tracks(ChannelLayout::Surround51);
+    assert_eq!(ids.len(), 6);
+    let lfe = tl.track(ids[3]).unwrap().clone();
+    assert_eq!(lfe.routed(ChannelLayout::Surround51).unwrap().ff, "LFE");
+    let bus = lfe.bus(ChannelLayout::Surround51);
+    let m = lfe.clip_matrix(ChannelLayout::Stereo, bus, &SurroundPan::default());
+    for d in 0..6 {
+        let sum: f32 = (0..2).map(|s| m.get(d, s)).sum();
+        assert_eq!(sum > 0.0, d == 3, "only the LFE channel gets signal");
+    }
+}

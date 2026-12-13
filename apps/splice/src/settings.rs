@@ -1,4 +1,4 @@
-//! Persistent user settings (recent projects, cache size …).
+//! Persistent user settings: recent projects and preferences.
 
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
@@ -10,23 +10,12 @@ pub struct RecentProject {
     pub opened: u64,
 }
 
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct AppSettings {
+    #[serde(default)]
     pub recent: Vec<RecentProject>,
-    pub cache_gb: f32,
-    pub lookahead_secs: f32,
-    #[serde(default = "yes")]
-    pub viewer_snap: bool,
-}
-
-fn yes() -> bool {
-    true
-}
-
-impl Default for AppSettings {
-    fn default() -> Self {
-        Self { recent: Vec::new(), cache_gb: 2.0, lookahead_secs: 4.0, viewer_snap: true }
-    }
+    #[serde(default)]
+    pub prefs: crate::prefs::Prefs,
 }
 
 pub fn config_dir() -> PathBuf {

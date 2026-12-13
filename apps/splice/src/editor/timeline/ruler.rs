@@ -31,12 +31,10 @@ pub fn show(e: &mut Editor, ui: &mut Ui, g: &Geometry) {
         }
         f += minor;
     }
-    // Cache line: green = decoded and ready to play, red = still to decode.
-    let cache_y = g.ruler.bottom() - 2.0;
+    // Buffer line: green = decoded and ready to play, red = still to decode.
+    let ready = if e.prefs.cache_line { ruler_ready(e, g, view) } else { Vec::new() };
     let x0 = g.ruler.left();
-    let cols = (g.ruler.width() / 3.0) as usize;
-    let frames: Vec<i64> = (0..cols).map(|c| view.frame_at(x0 + c as f32 * 3.0, x0).floor() as i64).collect();
-    let ready = e.engine.ready_map(frames.iter().copied());
+    let cache_y = g.ruler.bottom() - 2.0;
     for (c, r) in ready.iter().enumerate() {
         let col = match r {
             Some(true) => theme::CACHE_READY,
@@ -49,9 +47,10 @@ pub fn show(e: &mut Editor, ui: &mut Ui, g: &Geometry) {
     ui.painter().line_segment([g.ruler.left_bottom(), g.ruler.right_bottom()], Stroke::new(1.0, theme::LINE));
     // Scrub
     let resp = ui.interact(g.ruler, ui.scope_id().with("ruler"), Sense::click_and_drag());
-    if let Some(pos) = resp.interact_pointer_pos().filter(|_| resp.dragged() || resp.clicked()) {
+    // Held = scrub: the picture follows the mouse, the audio glides after it.
+    if let Some(pos) = resp.interact_pointer_pos().filter(|_| resp.is_pointer_button_down_on()) {
         let frame = e.tl_view.frame_at(pos.x, g.ruler.left()).round().max(0.0) as i64;
-        e.engine.seek(frame);
+        e.engine.scrub(frame);
     }
     if resp.hovered() {
         ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
@@ -61,4 +60,10 @@ pub fn show(e: &mut Editor, ui: &mut Ui, g: &Geometry) {
     p.rect_filled(g.corner, CornerRadius::ZERO, theme::BG_HEADER);
     p.text(g.corner.left_center() + egui::vec2(12.0, 0.0), Align2::LEFT_CENTER, Timecode::format(e.engine.playhead(), tl.rate, 1), fonts::mono(19.0), theme::TEXT);
     p.line_segment([g.corner.left_bottom(), g.corner.right_bottom()], Stroke::new(1.0, theme::LINE));
+}
+
+fn ruler_ready(e: &Editor, g: &Geometry, view: &super::TimelineView) -> Vec<Option<bool>> {
+    let x0 = g.ruler.left();
+    let cols = (g.ruler.width() / 3.0) as usize;
+    e.engine.ready_map((0..cols).map(|c| view.frame_at(x0 + c as f32 * 3.0, x0).floor() as i64))
 }

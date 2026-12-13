@@ -5,6 +5,7 @@ mod autopilot;
 mod editor;
 mod layouts;
 mod new_project;
+mod prefs;
 mod settings;
 mod splash;
 mod welcome;

@@ -17,6 +17,21 @@ impl Timeline {
         id
     }
 
+    /// One mono track per speaker of `layout`, each routed to its speaker.
+    pub fn add_speaker_tracks(&mut self, layout: ChannelLayout) -> Vec<TrackId> {
+        layout
+            .speakers()
+            .into_iter()
+            .map(|sp| {
+                let mut track = Track::new(TrackKind::Audio, sp.name, ChannelLayout::Mono);
+                track.speaker = Some(sp.bit);
+                let id = track.id;
+                self.tracks.push(track);
+                id
+            })
+            .collect()
+    }
+
     pub fn remove_track(&mut self, id: TrackId) {
         self.tracks.retain(|t| t.id != id);
         self.clips.retain(|c| c.track != id);

@@ -65,7 +65,7 @@ pub fn handle(e: &mut Editor, ctx: &egui::Context) {
         e.tool = Tool::Blade;
     }
     if pressed(Key::N, none) {
-        e.snapping = !e.snapping;
+        e.prefs.snapping = !e.prefs.snapping;
     }
     if pressed(Key::B, cmd) || pressed(Key::Backslash, cmd) {
         e.split_at_playhead();

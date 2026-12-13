@@ -23,8 +23,8 @@ pub fn show(e: &mut Editor, ui: &mut Ui, rect: Rect) {
                 e.tool = Tool::Blade;
             }
             ui.separator();
-            if icon_button(ui, icons::MAGNET, "Snapping (N)", e.snapping).clicked() {
-                e.snapping = !e.snapping;
+            if icon_button(ui, icons::MAGNET, "Snapping (N)", e.prefs.snapping).clicked() {
+                e.prefs.snapping = !e.prefs.snapping;
             }
             if icon_button(ui, icons::LINK, "Linked selection", e.linked_selection).clicked() {
                 e.linked_selection = !e.linked_selection;

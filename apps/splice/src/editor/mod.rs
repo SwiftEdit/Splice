@@ -28,7 +28,7 @@ use crate::settings::AppSettings;
 use egui::{Frame, Panel};
 use splice_core::history::History;
 use splice_core::{ClipId, MediaId, Project};
-use splice_engine::{Engine, EngineSettings};
+use splice_engine::Engine;
 use splice_ui::theme;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -78,7 +78,6 @@ pub struct Editor {
     pub source: SourceMonitor,
     pub tl_view: timeline::TimelineView,
     pub tool: Tool,
-    pub snapping: bool,
     pub linked_selection: bool,
     pub page: Page,
     pub show: Panels,
@@ -98,18 +97,16 @@ pub struct Editor {
     pub dirty: bool,
     package: Option<package::PackageJob>,
     pub settings_open: bool,
-    /// Snap pictures to centre / frame edges when dragged in the viewer.
-    pub viewer_snap: bool,
+    pub settings_page: usize,
+    /// User preferences; the app saves them when they change.
+    pub prefs: crate::prefs::Prefs,
+    last_autosave: Instant,
 }
 
 impl Editor {
     pub fn new(project: Project, settings: &AppSettings, demo_dir: Option<PathBuf>) -> Self {
-        let engine_settings = EngineSettings {
-            cache_bytes: (settings.cache_gb.max(0.25) * (1u64 << 30) as f32) as usize,
-            lookahead_secs: settings.lookahead_secs as f64,
-            ..Default::default()
-        };
-        let engine = Engine::new(project.timeline.clone(), engine_settings);
+        let engine = Engine::new(project.timeline.clone(), settings.prefs.engine());
+        engine.set_scrub_audio(settings.prefs.scrub_audio);
         encoders::warm_up();
         let mut editor = Self {
             engine,
@@ -119,7 +116,6 @@ impl Editor {
             source: SourceMonitor::default(),
             tl_view: timeline::TimelineView::default(),
             tool: Tool::Select,
-            snapping: true,
             linked_selection: true,
             page: Page::Edit,
             show: Panels { pool: true, effects: true, inspector: true, mixer: true },
@@ -138,7 +134,9 @@ impl Editor {
             dirty: false,
             package: None,
             settings_open: false,
-            viewer_snap: settings.viewer_snap,
+            settings_page: 0,
+            prefs: settings.prefs.clone(),
+            last_autosave: Instant::now(),
             project,
         };
         for info in editor.project.media.clone() {
@@ -186,8 +184,12 @@ impl Editor {
         self.package_ui(&ctx);
         self.settings_ui(&ctx);
         self.paint_toast(&ctx);
+        self.autosave();
         splice_ui::window::resize_borders(ui);
-        if self.engine.is_playing() || self.assets.busy() || self.demo.as_ref().is_some_and(|d| !d.assembled) {
+        if self.engine.is_scrubbing() && !ctx.input(|i| i.pointer.any_down()) {
+            self.engine.end_scrub();
+        }
+        if self.engine.is_playing() || self.engine.is_scrubbing() || self.assets.busy() || self.demo.as_ref().is_some_and(|d| !d.assembled) {
             ctx.request_repaint();
         } else {
             ctx.request_repaint_after(std::time::Duration::from_millis(120));

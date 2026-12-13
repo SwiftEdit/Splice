@@ -10,6 +10,9 @@ pub struct ClipStyle {
     pub selected: bool,
     pub ghost: bool,
     pub highlight: bool,
+    /// Settings: filmstrips on video clips, waveforms on audio clips.
+    pub thumbs: bool,
+    pub waves: bool,
 }
 
 pub fn paint(p: &Painter, clip: &Clip, rect: Rect, kind: TrackKind, media: Option<&MediaInfo>, assets: Option<&MediaAssets>, ppf: f32, rate: FrameRate, style: ClipStyle) {
@@ -31,7 +34,9 @@ pub fn paint(p: &Painter, clip: &Clip, rect: Rect, kind: TrackKind, media: Optio
     match kind {
         TrackKind::Video => {
             let strip = Rect::from_min_max(r.min, Pos2::new(r.right(), r.bottom() - label_h));
-            paint_filmstrip(p, clip, strip, assets, ppf, rate);
+            if style.thumbs {
+                paint_filmstrip(p, clip, strip, assets, ppf, rate);
+            }
             let lr = Rect::from_min_max(Pos2::new(r.left(), r.bottom() - label_h), r.max);
             p.rect_filled(lr, CornerRadius { nw: 0, ne: 0, sw: 3, se: 3 }, light);
             label(p, clip, lr, None);
@@ -42,7 +47,9 @@ pub fn paint(p: &Painter, clip: &Clip, rect: Rect, kind: TrackKind, media: Optio
             let badge = media.map(|m| m.audio_layout()).filter(|l| *l != ChannelLayout::Stereo).map(|l| l.badge());
             label(p, clip, lr, badge.as_deref());
             let wave = Rect::from_min_max(Pos2::new(r.left(), lr.bottom()), r.max);
-            paint_waveform(p, clip, wave, media, assets, ppf, rate);
+            if style.waves {
+                paint_waveform(p, clip, wave, media, assets, ppf, rate);
+            }
         }
     }
     paint_fades(p, clip, r, ppf);

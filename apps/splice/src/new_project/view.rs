@@ -114,6 +114,10 @@ impl NewProjectDialog {
             ui.label(RichText::new("Starting tracks").color(theme::TEXT_DIM));
             ui.horizontal(|ui| {
                 ui.add(egui::DragValue::new(&mut self.video_tracks).range(1..=8).suffix(" video"));
+                if self.speaker_tracks {
+                    ui.label(RichText::new(format!("{} audio, one per speaker", self.master.channels())).color(theme::TEXT));
+                    return;
+                }
                 ui.add(egui::DragValue::new(&mut self.audio_tracks).range(0..=16).suffix(" audio"));
                 let mut pick = None;
                 let text = format!("{} each", self.audio_layout.badge());
@@ -124,6 +128,10 @@ impl NewProjectDialog {
                     None => {}
                 }
             });
+            ui.end_row();
+            ui.label("");
+            ui.checkbox(&mut self.speaker_tracks, "One audio track per speaker")
+                .on_hover_text("Each track plays on exactly one speaker of the master format, for example L, R, C, LFE, Ls and Rs.");
             ui.end_row();
         });
     }

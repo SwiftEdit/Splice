@@ -49,6 +49,31 @@ pub fn add_track_menu(e: &mut Editor, ui: &mut Ui) {
     ui.menu_button(format!("{}  Audio Track · other layout", icons::SPEAKERPHONE), |ui| {
         e.layout_menu(ui, Target::NewTrack, None);
     });
+    ui.separator();
+    let master = e.project.timeline.master_layout;
+    let text = format!("{}  One Track per Speaker · {} ({} tracks)", icons::SPEAKER, master.badge(), master.channels());
+    if ui.button(text).on_hover_text("Adds a mono track for every speaker of the master format. Each track plays only on its speaker.").clicked() {
+        e.edit("Add Speaker Tracks", |tl| {
+            let m = tl.master_layout;
+            tl.add_speaker_tracks(m);
+        });
+    }
+}
+
+/// Picks the single speaker a track plays on (or normal panning).
+fn speaker_menu(e: &mut Editor, ui: &mut Ui, id: TrackId, current: Option<u8>) {
+    if ui.selectable_label(current.is_none(), "Normal panning").clicked() {
+        toggle(e, id, "Track Output", |t| t.speaker = None);
+    }
+    ui.separator();
+    for sp in e.project.timeline.master_layout.speakers() {
+        if ui.selectable_label(current == Some(sp.bit), format!("{}  ·  {}", sp.label, sp.name)).clicked() {
+            toggle(e, id, "Track Output", |t| {
+                t.speaker = Some(sp.bit);
+                t.layout = ChannelLayout::Mono;
+            });
+        }
+    }
 }
 
 fn header(e: &mut Editor, ui: &mut Ui, r: Rect, row: &Row) {
@@ -92,7 +117,15 @@ fn header(e: &mut Editor, ui: &mut Ui, r: Rect, row: &Row) {
                 if letter_toggle(ui, "M", track.muted, theme::MUTE, "Mute").clicked() {
                     toggle(e, id, "Mute", |t| t.muted = !t.muted);
                 }
-                layout_badge(e, ui, id, track.layout);
+                match track.routed(e.project.timeline.master_layout) {
+                    Some(sp) => {
+                        let resp = splice_ui::widgets::badge(ui, &format!("→ {}", sp.label), theme::ACCENT)
+                            .interact(Sense::click())
+                            .on_hover_text(format!("Plays only on {}. Click to change.", sp.name));
+                        egui::Popup::menu(&resp).show(|ui| speaker_menu(e, ui, id, track.speaker));
+                    }
+                    None => layout_badge(e, ui, id, track.layout),
+                }
             }
         });
     });
@@ -117,6 +150,7 @@ fn header(e: &mut Editor, ui: &mut Ui, r: Rect, row: &Row) {
             ui.menu_button(format!("{}  Channel Format", icons::SPEAKER), |ui| {
                 e.layout_menu(ui, Target::Track(id), Some(track.layout));
             });
+            ui.menu_button(format!("{}  Output Speaker", icons::SPEAKERPHONE), |ui| speaker_menu(e, ui, id, track.speaker));
         }
         add_track_menu(e, ui);
         ui.separator();

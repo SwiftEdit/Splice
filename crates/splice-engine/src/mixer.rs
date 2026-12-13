@@ -1,4 +1,5 @@
 use crate::engine::Shared;
+use crate::motion::Motion;
 use splice_core::track::db_to_gain;
 use splice_core::{ChannelLayout, ClipId, PanMatrix, SurroundPan, TrackId, TrackKind, SAMPLE_RATE};
 use std::collections::HashMap;
@@ -23,6 +24,7 @@ pub struct Mixer {
     target: Vec<f32>,
     track_gain: HashMap<TrackId, f32>,
     master_gain: Option<f32>,
+    motion: Motion,
 }
 
 impl Mixer {
@@ -36,6 +38,7 @@ impl Mixer {
             target: Vec::new(),
             track_gain: HashMap::new(),
             master_gain: None,
+            motion: Motion::default(),
         }
     }
 
@@ -43,16 +46,13 @@ impl Mixer {
     pub fn render(&mut self, out: &mut [f32], dev_ch: usize) {
         out.fill(0.0);
         let frames = out.len() / dev_ch.max(1);
-        let clock = &self.shared.clock;
-        if !clock.is_playing() || frames == 0 {
+        let ratio = SAMPLE_RATE as f64 / self.device_rate;
+        if frames == 0 || !self.motion.plan(&self.shared.clock, frames, ratio) {
             return;
         }
         let tl = self.shared.timeline.load_full();
         let media = self.shared.media.load_full();
-        let ratio = SAMPLE_RATE as f64 / self.device_rate;
-        let step = ratio * clock.speed() as f64;
-        let pos0 = clock.position();
-        let (lo, hi) = (pos0.min(pos0 + step * frames as f64), pos0.max(pos0 + step * frames as f64));
+        let (lo, hi) = self.motion.span();
         let mc = tl.master_layout.channels();
         self.master_buf.clear();
         self.master_buf.resize(frames * mc, 0.0);
@@ -66,9 +66,7 @@ impl Mixer {
                 track_peaks.push((track.id, vec![0.0; tc]));
                 continue;
             }
-            // Surround tracks keep their own bus; mono/stereo tracks pan straight
-            // into the master so clip surround positions are preserved.
-            let bus = if track.layout.is_surround() { track.layout } else { tl.master_layout };
+            let bus = track.bus(tl.master_layout);
             let bc = bus.channels();
             self.track_buf.clear();
             self.track_buf.resize(frames * bc, 0.0);
@@ -83,7 +81,7 @@ impl Mixer {
                 let Some(entry) = media.get(&clip.media) else { continue };
                 let Some(buf) = entry.audio.as_ref() else { continue };
                 let src_layout = ChannelLayout::from_channels(buf.channels);
-                let m = PanMatrix::build(src_layout, bus, &clip.audio.pan);
+                let m = track.clip_matrix(src_layout, bus, &clip.audio.pan);
                 let meter = PanMatrix::build(src_layout, track.layout, &SurroundPan::default());
                 let src_off = rate.frame_to_sample(clip.source_in) as f64;
                 let gain = db_to_gain(clip.audio.gain_db);
@@ -96,40 +94,43 @@ impl Mixer {
                 }
                 let inv = 1.0 / frames as f32;
                 let mut sample = [0.0f32; MAX_CH];
-                for i in 0..frames {
-                    let t = pos0 + step * i as f64;
-                    if t < cs || t >= ce {
-                        continue;
-                    }
-                    let src = t - cs + src_off;
-                    let g = clip.fade_gain(t * frames_per_sample);
-                    let si = src as usize;
-                    let fr = (src - si as f64) as f32;
-                    for (sc, v) in sample.iter_mut().enumerate().take(nch) {
-                        let a = buf.sample(si, sc);
-                        *v = (a + (buf.sample(si + 1, sc) - a) * fr) * g;
-                    }
-                    let w = (i + 1) as f32 * inv;
-                    for d in 0..bc {
-                        let mut acc = 0.0;
-                        for (sc, v) in sample.iter().enumerate().take(nch) {
-                            let k = d * nch + sc;
-                            let c = prev[k] + (self.target[k] - prev[k]) * w;
-                            acc += v * c;
+                let passes = [(&self.motion.pos, &self.motion.weight, true), (&self.motion.old_pos, &self.motion.old_weight, false)];
+                for (pos, weight, main) in passes {
+                    for (i, (&t, &wt)) in pos.iter().zip(weight.iter()).enumerate() {
+                        if t < cs || t >= ce || wt <= 0.0 {
+                            continue;
                         }
-                        self.track_buf[i * bc + d] += acc;
-                    }
-                    for (d, pk) in peaks.iter_mut().enumerate() {
-                        let mut acc = 0.0;
-                        for (sc, v) in sample.iter().enumerate().take(nch) {
-                            acc += v * meter.get(d, sc);
+                        let src = t - cs + src_off;
+                        let g = clip.fade_gain(t * frames_per_sample) * wt;
+                        let si = src as usize;
+                        let fr = (src - si as f64) as f32;
+                        for (sc, v) in sample.iter_mut().enumerate().take(nch) {
+                            let a = buf.sample(si, sc);
+                            *v = (a + (buf.sample(si + 1, sc) - a) * fr) * g;
                         }
-                        *pk = pk.max((acc * gain * tg).abs());
+                        let w = if main { (i + 1) as f32 * inv } else { 1.0 };
+                        for d in 0..bc {
+                            let mut acc = 0.0;
+                            for (sc, v) in sample.iter().enumerate().take(nch) {
+                                let k = d * nch + sc;
+                                acc += v * (prev[k] + (self.target[k] - prev[k]) * w);
+                            }
+                            self.track_buf[i * bc + d] += acc;
+                        }
+                        if main {
+                            for (d, pk) in peaks.iter_mut().enumerate() {
+                                let mut acc = 0.0;
+                                for (sc, v) in sample.iter().enumerate().take(nch) {
+                                    acc += v * meter.get(d, sc);
+                                }
+                                *pk = pk.max((acc * gain * tg).abs());
+                            }
+                        }
                     }
                 }
                 prev.clone_from(&self.target);
             }
-            let tm = PanMatrix::build(bus, tl.master_layout, &SurroundPan::default());
+        let tm = PanMatrix::build(bus, tl.master_layout, &SurroundPan::default());
             let tg0 = *self.track_gain.entry(track.id).or_insert(tg);
             self.track_gain.insert(track.id, tg);
             for i in 0..frames {
@@ -159,7 +160,6 @@ impl Mixer {
             self.clip_coef.retain(|id, _| tl.clip(*id).is_some());
         }
         route_to_device(&self.master_buf, tl.master_layout, out, dev_ch);
-        clock.advance(ratio * frames as f64);
     }
 }
 

@@ -93,8 +93,10 @@ fn strip(e: &mut Editor, ui: &mut Ui, r: Rect, id: TrackId, wide: bool) {
     p.rect_filled(r, CornerRadius::ZERO, theme::BG);
     // Header: A1 + layout badge
     p.text(Pos2::new(r.center().x, r.top() + 12.0), Align2::CENTER_CENTER, &label, fonts::semibold(12.0), theme::TEXT);
-    let badge_c = if track.layout.is_surround() { theme::ACCENT } else { theme::TEXT_DIM };
-    p.text(Pos2::new(r.center().x, r.top() + 27.0), Align2::CENTER_CENTER, track.layout.badge(), fonts::mono(9.5), badge_c);
+    let routed = track.routed(e.project.timeline.master_layout);
+    let badge_c = if track.layout.is_surround() || routed.is_some() { theme::ACCENT } else { theme::TEXT_DIM };
+    let badge = routed.map(|sp| format!("→ {}", sp.label)).unwrap_or_else(|| track.layout.badge());
+    p.text(Pos2::new(r.center().x, r.top() + 27.0), Align2::CENTER_CENTER, badge, fonts::mono(9.5), badge_c);
     // Meters + fader
     let meter_top = r.top() + 40.0;
     let bottom_ui = 70.0;

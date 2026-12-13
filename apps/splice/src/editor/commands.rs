@@ -229,6 +229,7 @@ impl Editor {
             Target::Track(id) => self.edit("Track Format", |tl| {
                 if let Some(t) = tl.track_mut(id) {
                     t.layout = layout;
+                    t.speaker = None;
                 }
             }),
             Target::NewTrack => {

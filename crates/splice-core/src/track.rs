@@ -1,4 +1,5 @@
-use crate::{ChannelLayout, TrackId};
+use crate::speaker::{Speaker, SPEAKERS};
+use crate::{ChannelLayout, PanMatrix, SurroundPan, TrackId};
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -20,6 +21,10 @@ pub struct Track {
     /// Video tracks: visible in the viewer.
     pub enabled: bool,
     pub gain_db: f32,
+    /// Audio tracks: send everything on this track to one speaker
+    /// (FFmpeg channel bit). `None` = normal panning.
+    #[serde(default)]
+    pub speaker: Option<u8>,
 }
 
 impl Track {
@@ -34,7 +39,36 @@ impl Track {
             locked: false,
             enabled: true,
             gain_db: 0.0,
+            speaker: None,
         }
+    }
+
+    /// The speaker this track feeds, if it exists in `master`.
+    pub fn routed(&self, master: ChannelLayout) -> Option<Speaker> {
+        let bit = self.speaker?;
+        SPEAKERS.iter().copied().find(|s| s.bit == bit).filter(|s| master.has(*s))
+    }
+
+    /// Layout the track mixes into before the master: surround tracks keep
+    /// their own bus; everything else goes straight to the master.
+    pub fn bus(&self, master: ChannelLayout) -> ChannelLayout {
+        if self.layout.is_surround() && self.speaker.is_none() {
+            self.layout
+        } else {
+            master
+        }
+    }
+
+    /// How a clip with `src` channels lands on the track's bus.
+    pub fn clip_matrix(&self, src: ChannelLayout, bus: ChannelLayout, pan: &SurroundPan) -> PanMatrix {
+        let Some(sp) = self.routed(bus) else { return PanMatrix::build(src, bus, pan) };
+        let mut m = PanMatrix::zero(src.channels(), bus.channels());
+        let idx = bus.speakers().iter().position(|s| *s == sp).unwrap_or(0);
+        let g = 1.0 / (src.channels().max(1) as f32).sqrt();
+        for s in 0..src.channels() {
+            m.gains[idx * m.src + s] = g;
+        }
+        m
     }
 }
 

@@ -189,14 +189,18 @@ fn program_viewer(e: &mut Editor, ui: &mut Ui) {
     let canvas = canvas_for(a.image, tl.width as f32, tl.height as f32);
     p.rect_filled(canvas, CornerRadius::ZERO, Color32::BLACK);
     let exact = compositor::paint_program(e, ui.ctx(), &p.with_clip_rect(canvas), canvas);
+    if e.prefs.safe_areas {
+        paint_safe_areas(&p, canvas);
+    }
     transform_overlay(e, ui, canvas);
     // Playback health: green = frame from cache, amber = decoder catching up.
     let dot = if exact { theme::CACHE_READY } else { theme::METER_MID };
     p.circle_filled(a.header.right_center() - Vec2::new(122.0, 0.0), 3.5, dot);
     let mut frame = ph;
     let before = frame;
-    scrub_bar(ui, a.scrub, &mut frame, tl.duration().max(1), (None, None), "program-scrub");
-    if frame != before {
+    if scrub_bar(ui, a.scrub, &mut frame, tl.duration().max(1), (None, None), "program-scrub") {
+        e.engine.scrub(frame);
+    } else if frame != before {
         e.engine.seek(frame);
     }
     ui.scope_builder(egui::UiBuilder::new().max_rect(a.transport.shrink2(Vec2::new(8.0, 4.0))), |ui| {
@@ -270,7 +274,7 @@ fn transform_overlay(e: &mut Editor, ui: &mut Ui, canvas: Rect) {
         let (mut x, mut y) = (st[0] + st[2], st[1] + st[3]);
         let free = ui.input(|i| i.modifiers.alt);
         let mut guides = (None, None);
-        if e.viewer_snap && !free {
+        if e.prefs.viewer_snap && !free {
             let mut moved = clip.clone();
             moved.transform.x = x;
             moved.transform.y = y;
@@ -309,7 +313,8 @@ fn transform_overlay(e: &mut Editor, ui: &mut Ui, canvas: Rect) {
     }
 }
 
-fn scrub_bar(ui: &mut Ui, rect: Rect, frame: &mut i64, len: i64, marks: (Option<i64>, Option<i64>), id: &str) {
+/// Returns true while the mouse button is held on the bar.
+fn scrub_bar(ui: &mut Ui, rect: Rect, frame: &mut i64, len: i64, marks: (Option<i64>, Option<i64>), id: &str) -> bool {
     let p = ui.painter();
     p.rect_filled(rect, CornerRadius::ZERO, theme::BG_HEADER);
     let track = rect.shrink2(Vec2::new(10.0, 6.0));
@@ -324,11 +329,19 @@ fn scrub_bar(ui: &mut Ui, rect: Rect, frame: &mut i64, len: i64, marks: (Option<
     p.rect_filled(Rect::from_x_y_ranges(track.left()..=x, track.y_range()), CornerRadius::same(2), theme::BG_HOVER);
     p.rect_filled(Rect::from_center_size(Pos2::new(x, rect.center().y), Vec2::new(2.0, rect.height() - 4.0)), CornerRadius::ZERO, theme::PLAYHEAD);
     let resp = ui.interact(rect, ui.scope_id().with(id), Sense::click_and_drag());
-    if let Some(pos) = resp.interact_pointer_pos() {
-        if resp.dragged() || resp.clicked() {
-            let t = ((pos.x - track.left()) / track.width()).clamp(0.0, 1.0);
-            *frame = ((t * len as f32) as i64).min(len - 1).max(0);
-        }
+    let held = resp.is_pointer_button_down_on();
+    if let Some(pos) = resp.interact_pointer_pos().filter(|_| held || resp.clicked()) {
+        let t = ((pos.x - track.left()) / track.width()).clamp(0.0, 1.0);
+        *frame = ((t * len as f32) as i64).min(len - 1).max(0);
+    }
+    held
+}
+
+/// Action safe (93 %) and title safe (90 %) guides.
+fn paint_safe_areas(p: &egui::Painter, canvas: Rect) {
+    for (k, a) in [(0.93, 0.55), (0.90, 0.35)] {
+        let r = Rect::from_center_size(canvas.center(), canvas.size() * k);
+        p.rect_stroke(r, CornerRadius::ZERO, egui::Stroke::new(1.0, egui::Color32::WHITE.gamma_multiply(a)), egui::StrokeKind::Inside);
     }
 }
 

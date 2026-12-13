@@ -40,24 +40,11 @@ pub fn show(e: &mut Editor, ui: &mut egui::Ui) {
             e.page = *page;
         }
     }
-    // Engine status, bottom right: the cache readout proves playback stays smooth.
-    let stats = e.engine.cache_stats();
-    let audio = e.engine.audio_status();
-    let gb = |b: usize| b as f32 / (1u64 << 30) as f32;
-    let ph = e.engine.playhead();
-    let ahead = e.engine.ready_map(ph + 1..ph + 50);
-    let needed = ahead.iter().filter(|r| r.is_some()).count();
-    let ready = ahead.iter().filter(|r| **r == Some(true)).count();
-    let pct = if needed == 0 { 100 } else { ready * 100 / needed };
-    let dot = if pct >= 90 { theme::CACHE_READY } else if pct >= 50 { theme::METER_MID } else { theme::CACHE_MISSING };
-    let text = format!(
-        "Cache {:.2} / {:.1} GB  ·  Next 2 s buffered: {pct}%  ·  Master {}  ·  {}",
-        gb(stats.bytes),
-        gb(stats.budget),
-        e.project.timeline.master_layout.badge(),
-        if audio.null_device { "No audio output".to_string() } else { format!("Audio out {} kHz", audio.rate / 1000) },
-    );
-    let tr = p.text(Pos2::new(rect.right() - 14.0, rect.center().y), Align2::RIGHT_CENTER, text, fonts::regular(11.0), theme::TEXT_DIM);
-    p.circle_filled(Pos2::new(tr.left() - 10.0, rect.center().y), 4.0, dot);
-    p.text(Pos2::new(tr.left() - 20.0, rect.center().y), Align2::RIGHT_CENTER, icons::DATABASE, fonts::regular(13.0), theme::TEXT_DIM);
+    // Output info, bottom right (can be hidden in Settings > Interface).
+    if e.prefs.status_info {
+        let audio = e.engine.audio_status();
+        let out = if audio.null_device { "No audio output".to_string() } else { format!("Audio out {} kHz", audio.rate / 1000) };
+        let text = format!("Master {}  ·  {out}", e.project.timeline.master_layout.badge());
+        p.text(Pos2::new(rect.right() - 14.0, rect.center().y), Align2::RIGHT_CENTER, text, fonts::regular(11.0), theme::TEXT_DIM);
+    }
 }

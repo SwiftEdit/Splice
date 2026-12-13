@@ -17,6 +17,8 @@ pub struct NewProjectSpec {
     pub video_tracks: usize,
     pub audio_tracks: usize,
     pub audio_layout: ChannelLayout,
+    /// One mono track per speaker of the master instead of `audio_tracks`.
+    pub speaker_tracks: bool,
 }
 
 pub struct NewProjectDialog {
@@ -31,6 +33,7 @@ pub struct NewProjectDialog {
     video_tracks: usize,
     audio_tracks: usize,
     audio_layout: ChannelLayout,
+    speaker_tracks: bool,
     designer: LayoutDesigner,
 }
 
@@ -47,6 +50,7 @@ impl Default for NewProjectDialog {
             video_tracks: 2,
             audio_tracks: 2,
             audio_layout: ChannelLayout::Stereo,
+            speaker_tracks: false,
             designer: LayoutDesigner::default(),
         }
     }
@@ -84,6 +88,7 @@ impl NewProjectDialog {
             video_tracks: self.video_tracks,
             audio_tracks: self.audio_tracks,
             audio_layout: self.audio_layout,
+            speaker_tracks: self.speaker_tracks,
         }
     }
 }

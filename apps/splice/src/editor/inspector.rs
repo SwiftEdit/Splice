@@ -154,6 +154,7 @@ fn audio_tab(e: &mut Editor, ui: &mut Ui, clip: &splice_core::Clip) {
         return;
     };
     let track_layout = tl.track(audio_clip.track).map(|t| t.layout).unwrap_or(ChannelLayout::Stereo);
+    let routed = tl.track(audio_clip.track).and_then(|t| t.routed(tl.master_layout));
     let src_layout = e.project.media(audio_clip.media).map(|m| m.audio_layout()).unwrap_or(ChannelLayout::Stereo);
     let master = tl.master_layout;
     let mut a = audio_clip.audio;
@@ -163,6 +164,15 @@ fn audio_tab(e: &mut Editor, ui: &mut Ui, clip: &splice_core::Clip) {
         prop_row(ui, "Mute", |ui| changed |= ui.checkbox(&mut a.muted, "").changed());
     });
     let pan_target = if track_layout.is_surround() { track_layout } else { master };
+    if let Some(sp) = routed {
+        section(ui, "Output", true, |ui| {
+            ui.horizontal_wrapped(|ui| {
+                ui.add_space(12.0);
+                let text = format!("This track plays only on {} ({}). Change the speaker in the track header.", sp.name, sp.label);
+                ui.label(egui::RichText::new(text).font(fonts::regular(11.0)).color(theme::TEXT_DIM));
+            });
+        });
+    } else {
     section(ui, "Surround Panner", !a.pan.is_default(), |ui| {
         ui.horizontal(|ui| {
             ui.add_space(12.0);
@@ -191,6 +201,7 @@ fn audio_tab(e: &mut Editor, ui: &mut Ui, clip: &splice_core::Clip) {
         prop_row(ui, lfe_label, |ui| changed |= ui.add(Slider::new(&mut lfe, 0.0..=100.0).suffix(" %").fixed_decimals(0)).changed());
         a.pan.lfe = lfe / 100.0;
     });
+    }
     if changed {
         e.edit_live("Audio", |tl| {
             for c in tl.clips_mut(&ids) {
@@ -256,34 +267,6 @@ fn timeline_settings(e: &mut Editor, ui: &mut Ui) {
             if ui.add(Slider::new(&mut g, -60.0..=12.0).suffix(" dB").fixed_decimals(1)).changed() {
                 e.edit_live("Master Gain", |tl| tl.master_gain_db = g);
             }
-        });
-    });
-    section(ui, "Playback Cache", true, |ui| {
-        let s = e.engine.settings();
-        let stats = e.engine.cache_stats();
-        let mut gb = s.cache_bytes as f32 / (1u64 << 30) as f32;
-        prop_row(ui, "RAM budget", |ui| {
-            if ui.add(Slider::new(&mut gb, 0.25..=32.0).logarithmic(true).suffix(" GB").fixed_decimals(2)).changed() {
-                e.engine.set_cache_budget((gb * (1u64 << 30) as f32) as usize);
-            }
-        });
-        prop_row(ui, "In use", |ui| {
-            ui.label(format!("{:.2} GB · {} frames", stats.bytes as f32 / (1u64 << 30) as f32, stats.frames));
-        });
-        prop_row(ui, "Hit rate", |ui| {
-            let total = (stats.hits + stats.misses).max(1);
-            ui.label(format!("{:.1} %", stats.hits as f64 * 100.0 / total as f64));
-        });
-        prop_row(ui, "Decoders", |ui| {
-            ui.label(format!("{} threads · {:.0} s look-ahead", s.decode_threads, s.lookahead_secs));
-        });
-        ui.horizontal_wrapped(|ui| {
-            ui.add_space(12.0);
-            ui.label(
-                egui::RichText::new("A larger budget keeps more decoded frames in RAM, so jumping back and forth needs less decoding.")
-                    .font(fonts::regular(10.5))
-                    .color(theme::TEXT_FAINT),
-            );
         });
     });
 }
