@@ -1,22 +1,15 @@
 use crate::app::Installer;
 use crate::components::mb;
+use crate::install::Status;
 use egui::{CornerRadius, RichText, Vec2};
 use splice_ui::{brand, fonts, theme};
 
 pub fn show(app: &mut Installer, ui: &mut egui::Ui) {
     let Some(job) = &app.job else { return };
     let s = job.lock().unwrap().clone();
-    let done = s.finished && s.error.is_none();
-    let update = app.is_update();
-    let (title, sub) = match (&s.error, done, update) {
-        (Some(_), _, true) => ("Update failed", "Fix the problem below, then click Retry."),
-        (Some(_), _, false) => ("Installation failed", "Fix the problem below, then click Retry."),
-        (None, true, _) => ("Done", "All files are in place."),
-        (None, false, true) => ("Updating Splice…", "Please wait while Splice is being updated."),
-        (None, false, false) => ("Installing Splice…", "Please wait while Splice is being installed."),
-    };
+    let (title, sub) = heading(&s, app.is_update());
     super::title(ui, title, sub);
-    let frac = if s.total_bytes == 0 { 1.0 } else { s.done_bytes as f32 / s.total_bytes as f32 };
+    let frac = fraction(&s);
     let (bar, _) = ui.allocate_exact_size(Vec2::new(ui.available_width(), 8.0), egui::Sense::hover());
     ui.painter().rect_filled(bar, CornerRadius::same(4), theme::BG_WIDGET);
     let mut fill = bar;
@@ -47,4 +40,21 @@ pub fn show(app: &mut Installer, ui: &mut egui::Ui) {
             ui.label(RichText::new(e).font(fonts::semibold(12.5)).color(theme::MUTE));
         }
     });
+}
+
+/// Title and subtitle of the progress page.
+pub fn heading(s: &Status, update: bool) -> (&'static str, &'static str) {
+    let done = s.finished && s.error.is_none();
+    match (&s.error, done, update) {
+        (Some(_), _, true) => ("Update failed", "Fix the problem below, then click Retry."),
+        (Some(_), _, false) => ("Installation failed", "Fix the problem below, then click Retry."),
+        (None, true, _) => ("Done", "All files are in place."),
+        (None, false, true) => ("Updating Splice…", "Please wait while Splice is being updated."),
+        (None, false, false) => ("Installing Splice…", "Please wait while Splice is being installed."),
+    }
+}
+
+/// Copied share of the install, 0..=1.
+pub fn fraction(s: &Status) -> f32 {
+    if s.total_bytes == 0 { 1.0 } else { s.done_bytes as f32 / s.total_bytes as f32 }
 }

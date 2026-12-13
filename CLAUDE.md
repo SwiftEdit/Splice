@@ -12,7 +12,7 @@ crates/splice-media    FFmpeg/ffprobe as a subprocess (probe, decode, waveform, 
 crates/splice-engine   playback: frame cache, prefetch, mixer, cpal output
 crates/splice-ui       theme, fonts, icons, logo (shared); `gp/` = the GPUI kit
 apps/splice            editor app (splash → start window → editor); `gx/` = GPUI frontend
-apps/splice-installer  splice-setup (installer), splice-pack (packer)
+apps/splice-installer  splice-setup (installer), splice-pack (packer); `gx/` = GPUI frontend (`SPLICE_GRAPHICS=egui` for egui)
 assets/                fonts, brand (logo SVG, .ico, .icns, PNGs)
 scripts/               make-demo-media.sh, package.sh (installer), package-macos.sh (DMG)
 docs/screenshots/      screenshots for the README
@@ -38,4 +38,4 @@ cargo test --workspace
 scripts/package.sh              # installer → dist/
 ```
 Screenshots: `SPLICE_AUTOPILOT=<dir> SPLICE_DEMO_MEDIA=<dir>` (editor) and
-`SPLICE_INSTALLER_AUTOPILOT=<dir>` (installer) produce PNGs automatically.
+`SPLICE_INSTALLER_AUTOPILOT=<dir>` (installer, always the egui version) produce PNGs automatically.

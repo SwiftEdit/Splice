@@ -2,7 +2,7 @@ use crate::app::Installer;
 use egui::RichText;
 use splice_ui::{fonts, theme};
 
-const TEXT: &str = include_str!("license.txt");
+pub const TEXT: &str = include_str!("license.txt");
 
 pub fn show(app: &mut Installer, ui: &mut egui::Ui) {
     super::title(ui, "License Agreement", "Please read the license terms before installing Splice.");

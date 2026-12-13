@@ -47,6 +47,13 @@ impl Installer {
     pub fn new(cc: &eframe::CreationContext) -> Self {
         splice_ui::fonts::install(&cc.egui_ctx);
         splice_ui::theme::apply(&cc.egui_ctx);
+        let mut app = Self::load();
+        app.autopilot = crate::autopilot::Autopilot::from_env();
+        app
+    }
+
+    /// Finds the payload and an earlier installation (no UI).
+    pub fn load() -> Self {
         let override_dir = std::env::var_os("SPLICE_INSTALL_DIR").map(PathBuf::from);
         let existing = crate::existing::find(override_dir.as_deref());
         let dir = existing.as_ref().map(|e| e.dir.clone()).or(override_dir).unwrap_or_else(default_dir);
@@ -56,8 +63,7 @@ impl Installer {
             choices.ffmpeg &= p.has("bin/");
         }
         let running = crate::existing::is_running(&dir);
-        let autopilot = crate::autopilot::Autopilot::from_env();
-        Self { step: Step::Welcome, accepted: false, dir, choices, payload, job: None, autopilot, existing, running, checked: std::time::Instant::now() }
+        Self { step: Step::Welcome, accepted: false, dir, choices, payload, job: None, autopilot: None, existing, running, checked: std::time::Instant::now() }
     }
 
     pub fn is_update(&self) -> bool {
@@ -126,16 +132,15 @@ impl Installer {
         self.step = self.steps()[self.index().saturating_sub(1)].0;
     }
 
-    /// Re-checks once a second whether Splice is still running.
-    fn poll_running(&mut self, ctx: &egui::Context) {
+    /// Re-checks once a second whether Splice is still running. Returns
+    /// `true` while that matters: the caller redraws again in a second.
+    pub fn poll_running(&mut self) -> bool {
         let relevant = matches!(self.step, Step::Welcome | Step::License | Step::Location | Step::Components) || self.failed();
         if relevant && self.checked.elapsed().as_millis() > 1000 {
             self.running = crate::existing::is_running(&self.dir);
             self.checked = std::time::Instant::now();
         }
-        if relevant {
-            ctx.request_repaint_after(std::time::Duration::from_millis(1000));
-        }
+        relevant
     }
 
     pub fn launch(&self) {
@@ -151,7 +156,9 @@ impl eframe::App for Installer {
                 self.autopilot = Some(a);
             }
         }
-        self.poll_running(ui.ctx());
+        if self.poll_running() {
+            ui.ctx().request_repaint_after(std::time::Duration::from_millis(1000));
+        }
         crate::chrome::show(self, ui);
         if self.step == Step::Installing {
             ui.ctx().request_repaint_after(std::time::Duration::from_millis(50));
