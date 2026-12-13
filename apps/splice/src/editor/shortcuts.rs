@@ -59,17 +59,19 @@ pub fn handle(e: &mut Editor, ctx: &egui::Context) {
     if pressed(Key::J, none) {
         e.run_shortcut(S::ShuttleBackward);
     }
-    if pressed(Key::ArrowLeft, none) {
-        e.run_shortcut(S::FrameBack);
-    }
-    if pressed(Key::ArrowRight, none) {
-        e.run_shortcut(S::FrameForward);
-    }
+    // Shift first: `consume_key` ignores an extra Shift, so the plain arrow
+    // checks would also take Shift+Arrow.
     if pressed(Key::ArrowLeft, shift) {
         e.run_shortcut(S::SecondBack);
     }
     if pressed(Key::ArrowRight, shift) {
         e.run_shortcut(S::SecondForward);
+    }
+    if pressed(Key::ArrowLeft, none) {
+        e.run_shortcut(S::FrameBack);
+    }
+    if pressed(Key::ArrowRight, none) {
+        e.run_shortcut(S::FrameForward);
     }
     if pressed(Key::ArrowUp, none) {
         e.run_shortcut(S::PreviousCut);

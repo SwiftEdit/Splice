@@ -79,9 +79,8 @@ fn search_field(v: &mut EditorView, window: &mut Window, cx: &mut Context<Editor
             input
         }
     };
-    let line = if input.read(cx).is_focused(window) { theme::ACCENT } else { theme::LINE_SOFT };
-    // The kit's field is taller (6 px padding): centre it and cut it to egui's height.
-    div().w(px(138.0)).h(px(20.0)).flex_none().flex().items_center().overflow_hidden().rounded(px(4.0)).border_t_1().border_b_1().border_color(line).child(input)
+    let _ = window;
+    div().w(px(138.0)).flex_none().child(input)
 }
 
 /// Small uppercase section title of the sidebars ("BINS", "TOOLBOX").
