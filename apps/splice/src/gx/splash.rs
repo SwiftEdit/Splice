@@ -14,6 +14,7 @@ pub struct SplashView {
 
 pub fn open(cx: &mut App) {
     let opts = super::window_options(cx, (SIZE[0], SIZE[1]), false);
+    cx.global_mut::<Shell>().handles.splash = true;
     cx.open_window(opts, |_, cx| cx.new(|_| SplashView { splash: Splash::new(), done: false })).detach_and_log_err(cx);
 }
 
@@ -24,6 +25,7 @@ impl Render for SplashView {
                 self.done = true;
                 cx.defer_in(window, move |_, window, cx| {
                     cx.global_mut::<Shell>().boot = report;
+                    cx.global_mut::<Shell>().handles.splash = false;
                     super::open_welcome(cx);
                     if let Some(path) = crate::app::cli_project() {
                         super::open_path(cx, path);

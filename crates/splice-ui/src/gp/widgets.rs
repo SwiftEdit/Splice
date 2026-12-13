@@ -185,6 +185,17 @@ pub fn prop_row(text: &str, value: impl IntoElement) -> Div {
 
 /// egui `Button`: widget fill, hover fill + soft outline, 8×3 padding.
 pub fn button(id: impl Into<ElementId>, text: impl Into<SharedString>) -> Stateful<Div> {
+    button_styled(id, text, theme::BG_WIDGET, theme::TEXT, theme::BG_HOVER, theme::LINE_SOFT)
+}
+
+/// Filled accent button (primary action).
+pub fn primary_button(id: impl Into<ElementId>, text: impl Into<SharedString>) -> Stateful<Div> {
+    button_styled(id, text, theme::ACCENT, gpui::black().into(), theme::ACCENT_SOFT, theme::ACCENT)
+}
+
+/// Button with its own colours. GPUI allows one hover style per element, so
+/// variants pass theirs here instead of chaining a second `.hover()`.
+pub fn button_styled(id: impl Into<ElementId>, text: impl Into<SharedString>, fill: Rgba, color: Rgba, hover_fill: Rgba, hover_line: Rgba) -> Stateful<Div> {
     div()
         .id(id)
         .flex()
@@ -194,20 +205,15 @@ pub fn button(id: impl Into<ElementId>, text: impl Into<SharedString>) -> Statef
         .px(px(8.0))
         .py(px(3.0))
         .rounded(px(4.0))
-        .bg(theme::BG_WIDGET)
+        .bg(fill)
         .border_1()
         .border_color(gpui::transparent_black())
         .font_id(&fonts::body())
-        .text_color(theme::TEXT)
+        .text_color(color)
         .whitespace_nowrap()
-        .hover(|s| s.bg(theme::BG_HOVER).border_color(theme::LINE_SOFT))
+        .hover(move |s| s.bg(hover_fill).border_color(hover_line))
         .active(|s| s.border_color(theme::ACCENT))
         .child(text.into())
-}
-
-/// Filled accent button (primary action).
-pub fn primary_button(id: impl Into<ElementId>, text: impl Into<SharedString>) -> Stateful<Div> {
-    button(id, text).bg(theme::ACCENT).text_color(gpui::black()).hover(|s| s.bg(theme::ACCENT_SOFT).border_color(theme::ACCENT))
 }
 
 /// egui `selectable_label`: plain text, accent fill when selected.

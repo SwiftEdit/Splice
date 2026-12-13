@@ -106,11 +106,13 @@ pub fn open(cx: &mut gpui::App, project: Project, demo: Option<PathBuf>) {
     }
     cx.open_window(opts, |window, cx| {
         let editor = Editor::new(project, &cx.global::<Shell>().settings, demo);
-        cx.new(|cx| {
+        let view = cx.new(|cx| {
             let focus = cx.focus_handle();
             window.focus(&focus, cx);
             EditorView { e: editor, sizes: PanelSizes::default(), focus, viewer: Default::default(), tl: Default::default(), idle_redraw: None, prefs_save: None, pool_ui: Default::default() }
-        })
+        });
+        cx.global_mut::<Shell>().handles.editor = Some(view.downgrade());
+        view
     }).detach_and_log_err(cx);
 }
 

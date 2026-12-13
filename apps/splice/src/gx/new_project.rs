@@ -31,6 +31,14 @@ impl NewProjectView {
         Self { dialog, result: None, name }
     }
 
+    /// Screenshot preset (`NewProjectDialog::showcase`), name field included.
+    pub fn showcase(&mut self, cx: &mut Context<Self>) {
+        self.dialog.showcase();
+        let name = self.dialog.name.clone();
+        self.name.update(cx, |n, cx| n.set_text(name, cx));
+        cx.notify();
+    }
+
     fn close(&mut self, cx: &mut Context<Self>) {
         self.dialog.open = false;
         cx.notify();

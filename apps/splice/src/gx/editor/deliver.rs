@@ -11,7 +11,7 @@ use crate::layouts::Target;
 use gpui::{div, prelude::*, px, Context, Window};
 use splice_ui::gp::controls::{combo, slider, splitter};
 use splice_ui::gp::paint::paint_canvas;
-use splice_ui::gp::widgets::{button, label, prop_row, FontExt};
+use splice_ui::gp::widgets::{button, button_styled, label, prop_row, FontExt};
 use splice_ui::gp::{fonts, theme, Align2, Vec2};
 use splice_ui::icons;
 use std::cell::Cell;
@@ -69,13 +69,15 @@ fn settings(v: &mut EditorView, window: &mut Window, cx: &mut Context<EditorView
     for (i, preset) in PRESETS.iter().enumerate() {
         let on = s.preset == i;
         presets = presets.child(
-            button(("render-preset", i), preset.name)
+            // egui keeps a button's own fill on hover and only adds the outline.
+            {
+                let fill = if on { theme::ACCENT } else { theme::BG_WIDGET };
+                let color = if on { gpui::black().into() } else { theme::TEXT };
+                button_styled(("render-preset", i), preset.name, fill, color, fill, theme::LINE_SOFT)
+            }
                 .min_w(px(86.0))
                 .min_h(px(46.0))
                 .font_id(&fonts::regular(11.5))
-                .bg(if on { theme::ACCENT } else { theme::BG_WIDGET })
-                .text_color(if on { gpui::black() } else { theme::hsla(theme::TEXT) })
-                .hover(|st| st.border_color(theme::LINE_SOFT))
                 .on_click(cx.listener(move |this, _, _, cx| {
                     this.e.deliver.settings.apply_preset(i);
                     cx.notify();
@@ -121,11 +123,8 @@ fn settings(v: &mut EditorView, window: &mut Window, cx: &mut Context<EditorView
             cx.notify();
         }))
     } else {
-        button("render-start", format!("{}  Render", icons::ROCKET))
+        button_styled("render-start", format!("{}  Render", icons::ROCKET), theme::ACCENT, gpui::black().into(), theme::ACCENT, theme::LINE_SOFT)
             .font_id(&fonts::semibold(13.0))
-            .bg(theme::ACCENT)
-            .text_color(gpui::black())
-            .hover(|st| st.border_color(theme::LINE_SOFT))
             .on_click(cx.listener(|this, _, _, cx| {
                 match render::start(&this.e.project, &this.e.deliver.settings) {
                     Ok(job) => this.e.deliver.job = Some(job),

@@ -4,11 +4,12 @@
 //! Every stage is its own borderless window; switching stages opens the next
 //! window and closes the previous one.
 
+pub(crate) mod autopilot;
 mod designer;
-mod editor;
+pub(crate) mod editor;
 pub(crate) mod new_project;
 mod splash;
-mod welcome;
+pub(crate) mod welcome;
 
 use crate::settings::AppSettings;
 use crate::splash::BootReport;
@@ -21,8 +22,8 @@ use std::path::PathBuf;
 pub struct Shell {
     pub settings: AppSettings,
     pub boot: BootReport,
-    /// Preferences changed but not written yet (waits for the mouse release).
-    pub prefs_dirty: bool,
+    /// Open windows, for the screenshot autopilot.
+    pub handles: autopilot::Handles,
 }
 
 impl Global for Shell {}
@@ -30,7 +31,7 @@ impl Global for Shell {}
 pub fn run(settings: AppSettings) {
     application().with_quit_mode(gpui::QuitMode::Explicit).run(move |cx: &mut App| {
         splice_ui::gp::setup(cx);
-        cx.set_global(Shell { settings, boot: BootReport::default(), prefs_dirty: false });
+        cx.set_global(Shell { settings, boot: BootReport::default(), handles: Default::default() });
         // Quit once the last window is gone.
         // Quit once the last window is gone. Stage switches close one window
         // while the next is still opening (`open_window` is a task), so look
@@ -48,6 +49,7 @@ pub fn run(settings: AppSettings) {
         })
         .detach();
         splash::open(cx);
+        autopilot::start(cx);
     });
 }
 

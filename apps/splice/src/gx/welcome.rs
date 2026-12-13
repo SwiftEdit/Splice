@@ -23,15 +23,38 @@ pub fn open(cx: &mut App) {
     cx.open_window(opts, |window, cx| {
         let info = crate::app::boot_info(&cx.global::<Shell>().boot);
         let new_project = cx.new(|cx| NewProjectView::new(window, cx));
-        cx.new(|cx| {
+        let handle = window.window_handle();
+        let view = cx.new(|cx| {
             cx.observe(&new_project, |_, _, cx| cx.notify()).detach();
             WelcomeView { welcome: Welcome::new(crate::app::demo_dir(), info), new_project }
-        })
+        });
+        cx.global_mut::<Shell>().handles.welcome = Some((handle, view.downgrade()));
+        view
     })
     .detach_and_log_err(cx);
 }
 
 impl WelcomeView {
+    // ---- autopilot hooks (documentation screenshots) ----
+
+    pub fn autopilot_demo_dir(&mut self) {
+        self.welcome.demo_dir = self.welcome.demo_dir.take().or_else(|| std::env::var_os("SPLICE_DEMO_MEDIA").map(std::path::PathBuf::from));
+    }
+
+    pub fn autopilot_showcase(&mut self, cx: &mut Context<Self>) {
+        self.new_project.update(cx, |d, cx| d.showcase(cx));
+        cx.notify();
+    }
+
+    /// Closes the New Project dialog; returns the demo media folder.
+    pub fn autopilot_close_dialog(&mut self, cx: &mut Context<Self>) -> Option<std::path::PathBuf> {
+        self.new_project.update(cx, |d, cx| {
+            d.dialog.open = false;
+            cx.notify();
+        });
+        self.welcome.demo_dir.clone()
+    }
+
     fn act(&mut self, action: WelcomeAction, window: &mut Window, cx: &mut Context<Self>) {
         let opened = match action {
             WelcomeAction::New(spec) => {
