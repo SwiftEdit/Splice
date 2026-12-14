@@ -6,7 +6,7 @@ mod parts;
 
 use super::{pagebar, panel_frame, shared, timeline, topbar, viewer, EditorView};
 use crate::editor::export::PRESETS;
-use crate::editor::export_settings::{AUDIO_KBPS, VIDEO_KBPS};
+use crate::editor::export_settings::{rate_hz_label, AUDIO_KBPS, VIDEO_KBPS};
 use crate::editor::render;
 use crate::layouts::Target;
 use gpui::{div, prelude::*, px, Context, Window};
@@ -114,6 +114,23 @@ fn settings(v: &mut EditorView, window: &mut Window, cx: &mut Context<EditorView
     };
     let video_rate = parts::rate_slider(&view, "render-vrate", s.video_kbps, VIDEO_KBPS, |s, k| s.video_kbps = k);
     let audio_rate = parts::rate_slider(&view, "render-arate", s.audio_kbps, AUDIO_KBPS, |s, k| s.audio_kbps = k);
+    let sample_rate = {
+        let (view, rates, now) = (view.clone(), s.sample_rates(), s.effective_sample_rate());
+        combo("render-hz", rate_hz_label(now), move || {
+            rates
+                .into_iter()
+                .map(|r| {
+                    let view = view.clone();
+                    MenuItem::item(rate_hz_label(r), r == now, move |_, cx| {
+                        view.update(cx, |this, cx| {
+                            this.e.deliver.settings.sample_rate = r;
+                            cx.notify();
+                        })
+                    })
+                })
+                .collect()
+        })
+    };
     let current = s.audio_layout;
     let audio_text = format!("{}  ·  {}", crate::layouts::display_name(current), current.badge());
     let menu_view = view.clone();
@@ -162,6 +179,8 @@ fn settings(v: &mut EditorView, window: &mut Window, cx: &mut Context<EditorView
                 .when(s.has_video_rate(), |d| d.child(prop_row("Video bitrate", video_rate)).child(parts::hint(s.video_hint())))
                 .child(prop_row("Speakers", audio))
                 .map(|d| if s.has_audio_rate() { d.child(prop_row("Audio bitrate", audio_rate)).child(parts::hint(s.audio_hint())) } else { d.child(parts::hint(&s.lossless_note())) })
+                .child(prop_row("Sample rate", sample_rate))
+                .child(parts::hint(s.sample_rate_hint()))
                 .child(prop_row("File size", label(s.size_estimate(), &fonts::body(), theme::TEXT_DIM)))
                 .child(space(14.0))
                 .child(div().px(px(10.0)).child(action.w_full().h(px(36.0))))

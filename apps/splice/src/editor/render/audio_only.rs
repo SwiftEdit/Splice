@@ -16,7 +16,7 @@ pub fn run(ffmpeg: &std::path::Path, project: &Project, s: &ExportSettings, stat
     args.extend(inputs);
     args.extend(["-filter_complex".into(), graph, "-map".into(), "[aout]".into(), "-vn".into()]);
     args.extend(audio_args(s));
-    args.extend(["-ar".into(), "48000".into(), s.output_path().to_string_lossy().to_string()]);
+    args.push(s.output_path().to_string_lossy().to_string());
     let mut child = std::process::Command::new(ffmpeg).args(&args).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().map_err(|e| format!("Failed: {e}"))?;
     let stdout = child.stdout.take().ok_or("no progress output")?;
     let mut stderr = child.stderr.take().ok_or("no encoder log")?;

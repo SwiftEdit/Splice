@@ -137,7 +137,7 @@ pub fn encoder_args(s: &ExportSettings, fps: f64, frames: i64) -> Vec<String> {
 /// Audio codec and bitrate.
 pub fn audio_args(s: &ExportSettings) -> Vec<String> {
     let (codec, _) = s.audio_codec_for_layout();
-    let mut args = vec!["-c:a".to_string(), codec.clone()];
+    let mut args = vec!["-c:a".to_string(), codec.clone(), "-ar".into(), s.effective_sample_rate().to_string()];
     if s.has_audio_rate() {
         args.extend(["-b:a".into(), format!("{}k", s.audio_kbps)]);
     }

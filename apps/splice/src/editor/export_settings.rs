@@ -33,6 +33,15 @@ pub const PRESETS: [Preset; 8] = [
 pub const VIDEO_KBPS: &[u32] = &[1_000, 2_000, 3_000, 4_000, 5_000, 6_000, 8_000, 10_000, 12_000, 15_000, 20_000, 25_000, 30_000, 40_000, 50_000, 60_000, 80_000, 100_000, 120_000, 150_000];
 /// Audio bitrates offered, in kbit/s.
 pub const AUDIO_KBPS: &[u32] = &[96, 128, 160, 192, 256, 320, 384, 512];
+/// Sample rates offered, in Hz.
+pub const SAMPLE_RATES: &[u32] = &[44_100, 48_000, 88_200, 96_000];
+
+/// "44.1 kHz", "48 kHz".
+pub fn rate_hz_label(hz: u32) -> String {
+    let k = hz as f64 / 1000.0;
+    if k.fract() == 0.0 { format!("{k:.0} kHz") } else { format!("{k:.1} kHz") }
+}
+
 /// Output heights offered below the timeline's own size.
 const HEIGHTS: &[u32] = &[2160, 1440, 1080, 720, 540, 480, 360];
 
@@ -46,6 +55,8 @@ pub struct ExportSettings {
     pub video_codec: String,
     pub audio_codec: String,
     pub audio_kbps: u32,
+    /// Output sample rate in Hz (the mix itself runs at 48 kHz).
+    pub sample_rate: u32,
     pub video_kbps: u32,
     pub width: u32,
     pub height: u32,
@@ -93,6 +104,7 @@ impl ExportSettings {
             video_codec: String::new(),
             audio_codec: String::new(),
             audio_kbps: 0,
+            sample_rate: 48_000,
             video_kbps: 0,
             width: tl.width,
             height: tl.height,
@@ -112,6 +124,28 @@ impl ExportSettings {
         let tl = &p.timeline;
         self.seconds = tl.rate.frame_to_secs(tl.duration());
         self.source = (tl.width, tl.height, tl.rate.as_f64());
+    }
+
+    /// Sample rates the rendered codec takes (MP3 stops at 48 kHz).
+    pub fn sample_rates(&self) -> Vec<u32> {
+        let mp3 = self.audio_codec_for_layout().0 == "libmp3lame";
+        SAMPLE_RATES.iter().copied().filter(|&r| !mp3 || r <= 48_000).collect()
+    }
+
+    /// The sample rate as rendered: the chosen one, or the nearest the
+    /// codec takes.
+    pub fn effective_sample_rate(&self) -> u32 {
+        let rates = self.sample_rates();
+        if rates.contains(&self.sample_rate) { self.sample_rate } else { *rates.last().unwrap_or(&48_000) }
+    }
+
+    /// What the sample rate means.
+    pub fn sample_rate_hint(&self) -> &'static str {
+        match self.effective_sample_rate() {
+            44_100 => "CD and music streaming",
+            48_000 => "Standard for video",
+            _ => "High resolution: bigger files, for further processing",
+        }
     }
 
     pub fn apply_preset(&mut self, i: usize) {
@@ -182,7 +216,7 @@ impl ExportSettings {
     /// Audio bitrate in kbit/s as rendered (lossless: estimated).
     fn audio_rate(&self) -> f64 {
         let (codec, _) = self.audio_codec_for_layout();
-        let pcm = 48.0 * 24.0 * self.audio_layout.channels() as f64;
+        let pcm = self.effective_sample_rate() as f64 / 1000.0 * 24.0 * self.audio_layout.channels() as f64;
         match codec.as_str() {
             "pcm_s24le" => pcm,
             "flac" => pcm * 0.6,

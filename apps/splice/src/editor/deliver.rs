@@ -105,6 +105,17 @@ fn settings(e: &mut Editor, ui: &mut Ui) {
     } else {
         hint(ui, &s.lossless_note());
     }
+    prop_row(ui, "Sample rate", |ui| {
+        let now = s.effective_sample_rate();
+        egui::ComboBox::from_id_salt("render-hz").selected_text(export_settings::rate_hz_label(now)).show_ui(ui, |ui| {
+            for r in s.sample_rates() {
+                if ui.selectable_label(r == now, export_settings::rate_hz_label(r)).clicked() {
+                    s.sample_rate = r;
+                }
+            }
+        });
+    });
+    hint(ui, s.sample_rate_hint());
     prop_row(ui, "File size", |ui| {
         ui.label(egui::RichText::new(s.size_estimate()).color(theme::TEXT_DIM));
     });

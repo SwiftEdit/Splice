@@ -59,6 +59,17 @@ fn sound_only_and_bitrates() {
         let secs: f64 = ffprobe(&out, "format=duration").parse().unwrap();
         assert!((secs - 2.0).abs() < 0.1, "{secs}");
     }
+    // FLAC at 96 kHz; MP3 can't, so it uses 48 kHz.
+    s.apply_preset(7);
+    s.sample_rate = 96_000;
+    s.file_name = "flac-96k".into();
+    assert_eq!(ffprobe(&render(&p, &s), "stream=sample_rate"), "96000");
+    s.apply_preset(5);
+    s.file_name = "mp3-hz".into();
+    assert_eq!(ffprobe(&render(&p, &s), "stream=sample_rate"), "48000");
+    s.sample_rate = 44_100;
+    s.file_name = "mp3-44k".into();
+    assert_eq!(ffprobe(&render(&p, &s), "stream=sample_rate"), "44100");
     // MP3 at 128 kbit/s.
     s.apply_preset(5);
     s.audio_kbps = 128;
