@@ -32,8 +32,13 @@ pub fn show(v: &mut EditorView, window: &mut Window, cx: &mut Context<EditorView
     let master_layout = v.e.project.timeline.master_layout;
     let master_w = (master_layout.channels() as f32 * if wide { 15.0 } else { 12.0 } + 44.0).max(strip_w + 10.0);
     let mut strips = div().id("mixer-strips").flex_1().min_w_0().h_full().mr(px(1.0)).pb(px(4.0)).flex().gap(px(1.0)).overflow_x_scroll();
-    for id in &tracks {
-        strips = strips.child(strip(v, &view, window, cx, *id, strip_w, wide));
+    // egui places each strip's M/S row with `ui.put`, which moves the layout
+    // cursor only to that row's right edge: the next strip starts there and
+    // covers the rest of this one. Same overlap here.
+    let overlap = strip_w - (strip_w + 40.0) / 2.0;
+    for (i, id) in tracks.iter().enumerate() {
+        let last = i + 1 == tracks.len();
+        strips = strips.child(div().flex_none().h_full().when(!last, |d| d.mr(px(-overlap))).child(strip(v, &view, window, cx, *id, strip_w, wide)));
     }
     if tracks.is_empty() {
         strips = strips.child(label("No audio tracks", &fonts::body(), theme::TEXT_FAINT));

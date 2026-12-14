@@ -66,7 +66,7 @@ impl NewProjectDialog {
     }
 
     /// Surround masters start with one track per speaker.
-    fn set_master(&mut self, l: ChannelLayout) {
+    pub(crate) fn set_master(&mut self, l: ChannelLayout) {
         self.master = l;
         self.speaker_tracks = l.is_surround();
     }

@@ -13,7 +13,9 @@ mod curve;
 mod deliver;
 pub(crate) mod effects;
 mod effects_preview;
+mod fx_thumbs;
 mod inspector;
+mod inspector_fx;
 mod inspector_video;
 mod media_pool;
 mod media_pool_card;
@@ -86,6 +88,8 @@ pub struct EditorView {
     prefs_save: Option<Task<()>>,
     /// Media pool UI state (search field, thumbnails, context menu).
     pool_ui: media_pool::PoolUi,
+    /// Open Add Effect / effect context menu of the inspector.
+    fx_menu: Option<inspector_fx::FxMenu>,
 }
 
 impl Focusable for EditorView {
@@ -109,7 +113,7 @@ pub fn open(cx: &mut gpui::App, project: Project, demo: Option<PathBuf>) {
         let view = cx.new(|cx| {
             let focus = cx.focus_handle();
             window.focus(&focus, cx);
-            EditorView { e: editor, sizes: PanelSizes::default(), focus, viewer: Default::default(), tl: Default::default(), idle_redraw: None, prefs_save: None, pool_ui: Default::default() }
+            EditorView { e: editor, sizes: PanelSizes::default(), focus, viewer: Default::default(), tl: Default::default(), idle_redraw: None, prefs_save: None, pool_ui: Default::default(), fx_menu: None }
         });
         cx.global_mut::<Shell>().handles.editor = Some(view.downgrade());
         view
@@ -117,12 +121,6 @@ pub fn open(cx: &mut gpui::App, project: Project, demo: Option<PathBuf>) {
 }
 
 impl EditorView {
-    /// Runs `f` on the editor and redraws.
-    pub fn update(&mut self, cx: &mut Context<Self>, f: impl FnOnce(&mut Editor)) {
-        f(&mut self.e);
-        cx.notify();
-    }
-
     fn sync_prefs(&mut self, cx: &mut Context<Self>) {
         let saved = cx.global::<Shell>().settings.prefs.clone();
         if self.e.prefs == saved {
@@ -191,6 +189,7 @@ impl Render for EditorView {
             )
         });
         let overlays = overlays::show(self, window, cx);
+        let fx_menu = inspector_fx::menu(self, cx);
         div()
             .id("editor")
             .track_focus(&self.focus)
@@ -216,6 +215,7 @@ impl Render for EditorView {
             .child(pagebar::show(self, window, cx))
             .children(toast)
             .children(overlays)
+            .children(fx_menu)
             .child(splice_ui::gp::window::resize_borders())
     }
 }
@@ -227,10 +227,6 @@ pub fn panel_frame() -> gpui::Div {
     div().bg(theme::BG_PANEL).m(px(1.0)).overflow_hidden().relative()
 }
 
-/// Stand-in for a panel that is not drawn by GPUI yet.
-pub fn placeholder(name: &str) -> gpui::Div {
-    panel_frame().size_full().flex().items_center().justify_center().child(label(name.to_string(), &fonts::heading(), theme::TEXT_FAINT))
-}
 
 impl EditorView {
     fn edit_page(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
@@ -406,7 +402,13 @@ impl Pointer {
 /// only over the canvas; `Move` and `Up` arrive everywhere (drags).
 #[derive(Clone, Copy, Debug)]
 pub enum CanvasEvent {
-    Down { pos: Pos2, button: MouseButton, clicks: usize, mods: Modifiers },
+    Down {
+        pos: Pos2,
+        button: MouseButton,
+        clicks: usize,
+        #[allow(dead_code)] // same fields as the other events
+        mods: Modifiers,
+    },
     Move { pos: Pos2, pressed: Option<MouseButton>, mods: Modifiers, hovered: bool },
     Up { pos: Pos2, button: MouseButton, mods: Modifiers },
     /// Scroll `delta` in pixels (positive = content moves down/right).

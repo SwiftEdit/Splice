@@ -11,8 +11,8 @@ use splice_core::{Fx, Look};
 use splice_fx::Recipe;
 use std::collections::HashMap;
 
-const W: usize = 128;
-const H: usize = 72;
+pub(crate) const W: usize = 128;
+pub(crate) const H: usize = 72;
 /// New thumbnails per frame (the rest follow in the next frames).
 const PER_FRAME: usize = 6;
 
@@ -91,8 +91,13 @@ fn sample_b() -> Vec<u8> {
     px
 }
 
+/// The two sample pictures (A, B).
+pub(crate) fn samples() -> (Vec<u8>, Vec<u8>) {
+    (sample_a(), sample_b())
+}
+
 /// Pixels over a dark checkerboard (shows keyed or cropped areas).
-fn over_checker(rgba: &[u8]) -> ColorImage {
+fn over_checker(rgba: &[u8]) -> Vec<u8> {
     let mut out = Vec::with_capacity(W * H * 4);
     for (i, p) in rgba.chunks(4).enumerate() {
         let (x, y) = (i % W, i / W);
@@ -101,10 +106,11 @@ fn over_checker(rgba: &[u8]) -> ColorImage {
         out.extend((0..3).map(|c| (p[c] as f32 * a + bg * (1.0 - a)) as u8));
         out.push(255);
     }
-    ColorImage::from_rgba_unmultiplied([W, H], &out)
+    out
 }
 
-fn render(a: &[u8], b: &[u8], fx: Effect, phase: f32, wipe: Option<f32>) -> Option<ColorImage> {
+/// Preview of `fx` as W × H RGBA (None: no rendered preview for it).
+pub(crate) fn render(a: &[u8], b: &[u8], fx: Effect, phase: f32, wipe: Option<f32>) -> Option<Vec<u8>> {
     let recipe = |fx: Vec<Fx>, look: Option<Look>| Recipe { fx, look, time: phase * 2.0, frame: (phase * 50.0) as i64, ..Default::default() };
     let processed = match fx {
         Effect::Video(kind) => splice_fx::apply(a, W, H, &recipe(vec![Fx::new(kind)], None)),
@@ -130,8 +136,7 @@ fn render(a: &[u8], b: &[u8], fx: Effect, phase: f32, wipe: Option<f32>) -> Opti
                 .collect();
             let mut rgb = vec![0u8; W * H * 3];
             raster::draw(&mut rgb, W, H, &polys);
-            let rgba: Vec<u8> = rgb.chunks(3).flat_map(|c| [c[0], c[1], c[2], 255]).collect();
-            return Some(ColorImage::from_rgba_unmultiplied([W, H], &rgba));
+            return Some(rgb.chunks(3).flat_map(|c| [c[0], c[1], c[2], 255]).collect());
         }
         _ => return None,
     };
@@ -155,7 +160,7 @@ pub fn paint(e: &mut Editor, ctx: &egui::Context, p: &Painter, r: Rect, fx: Effe
         return false;
     }
     let th = &mut e.thumbs;
-    let (a, b) = th.samples.get_or_insert_with(|| (sample_a(), sample_b())).clone();
+    let (a, b) = th.samples.get_or_insert_with(samples).clone();
     let uv = Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0));
     if hovered {
         let time = ctx.input(|i| i.time) as f32;
@@ -164,7 +169,7 @@ pub fn paint(e: &mut Editor, ctx: &egui::Context, p: &Painter, r: Rect, fx: Effe
             Effect::Video(k) if k.animated() => ((time * 0.5) % 1.0, None),
             _ => (0.5, Some(0.5 + 0.45 * (time * 2.0).sin())),
         };
-        if let Some(img) = render(&a, &b, fx, phase, wipe) {
+        if let Some(img) = render(&a, &b, fx, phase, wipe).map(|px| ColorImage::from_rgba_unmultiplied([W, H], &px)) {
             let tex = th.live.get_or_insert_with(|| ctx.load_texture("fx-live", img.clone(), TextureOptions::LINEAR));
             tex.set(img, TextureOptions::LINEAR);
             p.image(tex.id(), r, uv, Color32::WHITE);
@@ -185,7 +190,7 @@ pub fn paint(e: &mut Editor, ctx: &egui::Context, p: &Painter, r: Rect, fx: Effe
         }
         th.pass.1 += 1;
         let phase = if matches!(fx, Effect::Transition(_)) { 0.42 } else { 0.4 };
-        if let Some(img) = render(&a, &b, fx, phase, None) {
+        if let Some(img) = render(&a, &b, fx, phase, None).map(|px| ColorImage::from_rgba_unmultiplied([W, H], &px)) {
             th.tex.insert(key.clone(), ctx.load_texture(format!("fx-{key}"), img, TextureOptions::LINEAR));
         }
     }

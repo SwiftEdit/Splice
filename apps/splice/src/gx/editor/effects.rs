@@ -4,10 +4,9 @@
 //! Transitions and animations preview themselves while the mouse is over them.
 
 use super::media_pool::{section, sidebar_row};
-use super::{effects_preview, EditorView};
-use crate::editor::effects::{apply, categories, items, Effect};
+use super::{effects_preview, fx_thumbs, EditorView};
+use crate::editor::effects::{apply, categories, headings, items, Effect};
 use gpui::{canvas, div, prelude::*, px, ClickEvent, Context, HitboxBehavior, SharedString, Window};
-use splice_core::TransitionKind;
 use splice_ui::gp::paint::{self, Painter};
 use splice_ui::gp::widgets::{label, tooltip};
 use splice_ui::gp::{fonts, theme, vec2, Align2, Pos2, Rect, Vec2};
@@ -51,10 +50,11 @@ pub fn show(v: &mut EditorView, _window: &mut Window, cx: &mut Context<EditorVie
         .child(label(format!("{}  Effects Library", icons::WAND), &fonts::semibold(12.0), theme::TEXT));
 
     // Category sidebar.
-    let mut list = div().id("fx-cats").size_full().overflow_y_scroll().flex().flex_col().gap(px(5.0)).child(section("TRANSITIONS"));
+    fx_thumbs::new_frame();
+    let mut list = div().id("fx-cats").size_full().overflow_y_scroll().flex().flex_col().gap(px(5.0));
     for (i, (icon, text)) in cats.iter().enumerate() {
-        if i == TransitionKind::GROUPS.len() {
-            list = list.child(section("TOOLBOX").mt(px(6.0)));
+        if let Some((_, h)) = headings().iter().find(|h| h.0 == i) {
+            list = list.child(section(h).when(i > 0, |d| d.mt(px(6.0))));
         }
         list = list.child(sidebar_row(("fx-cat", i), icon, text, None, cat == i).on_click(cx.listener(move |this, _, _, cx| {
             this.e.effects_category = i;
@@ -125,7 +125,7 @@ fn paint_item(p: &mut Painter, r: Rect, hovered: bool, fx: Effect, name: &str, d
     } else {
         0.42
     };
-    if !effects_preview::paint(p, thumb, fx, t) {
+    if !fx_thumbs::paint(p, thumb, fx, hovered) && !effects_preview::paint(p, thumb, fx, t) {
         p.rect_filled(thumb, 3.0, theme::BG_DEEP);
         p.text(thumb.center(), Align2::CENTER_CENTER, icon, &fonts::regular(13.0), theme::ACCENT);
     }

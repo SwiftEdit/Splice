@@ -41,6 +41,8 @@ pub fn video_tab(v: &mut EditorView, window: &mut Window, cx: &mut Context<Edito
     section(v, cx, col, "Composite", clip.transform.opacity < 1.0 || clip.anim.is_animated(Param::Opacity), |v, cx, col| {
         animate::row(v, cx, col, clip, Param::Opacity, "Opacity", Spec::new(0.0, 1.0, 2, ""));
     });
+    super::inspector_fx::color_section(v, cx, col, clip);
+    super::inspector_fx::fx_section(v, cx, col, clip);
     section(v, cx, col, "Animation", animated, |v, cx, col| animate::motion_section(v, window, cx, col, clip, &Param::VIDEO));
     fade_section(v, cx, col, clip);
     transition_section(v, window, cx, col, clip);

@@ -53,7 +53,7 @@ impl Render for NewProjectView {
         if let Some((target, l)) = super::designer::take_result(&mut self.dialog.designer) {
             match target {
                 Target::NewTrack => self.dialog.audio_layout = l,
-                _ => self.dialog.master = l,
+                _ => self.dialog.set_master(l),
             }
         }
         let body = dialog_frame(22.0)
@@ -246,7 +246,7 @@ impl NewProjectView {
             .child(
                 div().flex().items_center().gap(px(14.0)).child(div().w(px(84.0))).child(
                     checkbox("np-speaker-tracks", speaker_tracks, "One audio track per speaker")
-                        .tooltip(tooltip("Each track plays on exactly one speaker of the master format, for example L, R, C, LFE, Ls and Rs."))
+                        .tooltip(tooltip("Each track plays on exactly one speaker of the master format (L, R, C, LFE, Ls, Rs …). Files are split by channel onto these tracks."))
                         .on_click(cx.listener(|this, _, _, cx| {
                             this.dialog.speaker_tracks = !this.dialog.speaker_tracks;
                             cx.notify();
@@ -265,7 +265,7 @@ pub enum LayoutPick {
 fn apply_pick(d: &mut NewProjectDialog, target: Target, pick: LayoutPick) {
     match (pick, target) {
         (LayoutPick::Layout(l), Target::NewTrack) => d.audio_layout = l,
-        (LayoutPick::Layout(l), _) => d.master = l,
+        (LayoutPick::Layout(l), _) => d.set_master(l),
         (LayoutPick::Custom, t) => {
             let start = if t == Target::NewTrack { d.audio_layout } else { d.master };
             d.designer.open(t, start);

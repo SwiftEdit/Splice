@@ -151,7 +151,9 @@ fn paint_filmstrip(p: &mut Painter, thumbs: &mut HashMap<usize, Arc<RenderImage>
 /// Peaks per 2 px column, only over the visible part of the clip.
 fn paint_waveform(p: &mut Painter, clip_rect: Rect, clip: &Clip, r: Rect, c: &ClipCtx) {
     let Some(w) = c.assets.and_then(|a| a.waveform.as_ref()) else { return };
-    let n = w.channels.len().max(1);
+    // Only the channels this clip plays (split onto speaker tracks).
+    let chans: Vec<usize> = (0..w.channels.len()).filter(|c| clip.channels.is_none_or(|m| *c >= 32 || m & (1 << c) != 0)).collect();
+    let n = chans.len().max(1);
     let lanes = if r.height() / n as f32 >= 7.0 { n } else { 1 };
     let lane_h = r.height() / lanes as f32;
     let gain = db_to_gain(clip.audio.gain_db).min(4.0);
@@ -170,7 +172,7 @@ fn paint_waveform(p: &mut Painter, clip_rect: Rect, clip: &Clip, r: Rect, c: &Cl
         let t1 = t0 + px_secs;
         let fade = clip.fade_gain(clip.start as f64 + ((x - r.left()) / ppf) as f64);
         for lane in 0..lanes {
-            let pk = if lanes == 1 { (0..n).map(|ch| w.peak(ch, t0, t1)).fold(0.0, f32::max) } else { w.peak(lane, t0, t1) };
+            let pk = if lanes == 1 { chans.iter().map(|ch| w.peak(*ch, t0, t1)).fold(0.0, f32::max) } else { w.peak(chans[lane], t0, t1) };
             let hh = (pk * gain * fade).min(1.0) * (lane_h * 0.46);
             let cy = r.top() + lane_h * (lane as f32 + 0.5);
             if hh > 0.3 {

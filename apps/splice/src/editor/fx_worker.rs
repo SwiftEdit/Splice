@@ -34,11 +34,12 @@ pub struct FxWorker {
 }
 
 impl FxWorker {
-    pub fn new(ctx: egui::Context) -> Self {
+    /// `wake` runs after each finished frame (the frontend redraws).
+    pub fn new(wake: impl Fn() + Send + 'static) -> Self {
         let (tx, rx) = channel();
         let shared = Arc::new(Mutex::new(Shared::default()));
         let s = shared.clone();
-        let _ = std::thread::Builder::new().name("splice-fx".into()).spawn(move || run(rx, s, ctx));
+        let _ = std::thread::Builder::new().name("splice-fx".into()).spawn(move || run(rx, s, wake));
         Self { tx, shared }
     }
 
@@ -69,7 +70,7 @@ impl FxWorker {
     }
 }
 
-fn run(rx: Receiver<Job>, shared: Arc<Mutex<Shared>>, ctx: egui::Context) {
+fn run(rx: Receiver<Job>, shared: Arc<Mutex<Shared>>, wake: impl Fn()) {
     while let Ok(first) = rx.recv() {
         let mut jobs = vec![first];
         jobs.extend(rx.try_iter());
@@ -110,7 +111,7 @@ fn run(rx: Receiver<Job>, shared: Arc<Mutex<Shared>>, ctx: egui::Context) {
                 }
             }
             drop(g);
-            ctx.request_repaint();
+            wake();
         }
     }
 }

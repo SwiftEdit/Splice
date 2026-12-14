@@ -205,7 +205,23 @@ fn tick(ap: &mut Autopilot, cx: &mut App) -> bool {
             ap.shot("12-keyframes.png");
             ap.next();
         }
-        22 if ap.waited(1500) => {
+        22 if ap.waited(400) => {
+            edit(cx, &|v| crate::editor::demo::show_effects(&mut v.e, "Cinematic"));
+            ap.next();
+        }
+        23 if ap.waited(2500) => {
+            ap.shot("13-effects.png");
+            ap.next();
+        }
+        24 if ap.waited(400) => {
+            edit(cx, &|v| crate::editor::demo::show_effects(&mut v.e, "Retro & Glitch"));
+            ap.next();
+        }
+        25 if ap.waited(2500) => {
+            ap.shot("14-video-effects.png");
+            ap.next();
+        }
+        26 if ap.waited(1500) => {
             eprintln!("AUTOPILOT-DONE");
             cx.quit();
             return false;

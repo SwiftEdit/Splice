@@ -92,7 +92,10 @@ fn clip_texture(e: &mut Editor, ctx: &egui::Context, clip: &Clip, info: &MediaIn
         (clip.media, mf, frame.width, r.key()).hash(&mut h);
         h.finish()
     };
-    let worker = e.fx.get_or_insert_with(|| FxWorker::new(ctx.clone()));
+    let worker = e.fx.get_or_insert_with(|| {
+        let ctx = ctx.clone();
+        FxWorker::new(move || ctx.request_repaint())
+    });
     let (shown, fresh) = worker.get(&format!("{slot}-{:?}", clip.id), key(mf, &frame, &recipe), &frame, recipe);
     if e.engine.is_playing() {
         let mf1 = e.engine.media_frame_index(info, clip.source_frame(f + 1));
