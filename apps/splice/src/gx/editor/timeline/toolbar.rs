@@ -6,8 +6,8 @@ use super::menus::{add_track_items, menu_trigger};
 use crate::editor::{Editor, Tool};
 use crate::editor::timeline::layout::TOOLBAR_H;
 use gpui::{div, prelude::*, px, Context, Entity, Window};
-use splice_ui::gp::controls::slider;
-use splice_ui::gp::widgets::{icon_button, label_fit, separator_v, with_tooltip, FontExt};
+use splice_ui::gp::controls::{editable_label, slider};
+use splice_ui::gp::widgets::{icon_button, label, separator_v, with_tooltip, FontExt};
 use splice_ui::gp::{fonts, theme};
 use splice_ui::icons;
 
@@ -55,9 +55,23 @@ pub fn show(v: &mut EditorView, _window: &mut Window, cx: &mut Context<EditorVie
     let w = v.tl.geo.map(|g| g.tracks.right() - g.headers.left()).unwrap_or(1000.0);
     let mut left = div().flex().items_center().gap(px(3.0)).min_w_0();
     if w > 740.0 {
-        let name = &e.project.timeline.name;
-        let title = div().id("tl-title").min_w_0().child(label_fit(format!("{}  {name}", icons::TIMELINE), &fonts::semibold(12.0), theme::TEXT));
-        left = left.child(with_tooltip(title, name)).child(div().w(px(14.0)).flex_none());
+        let name = e.project.timeline.name.clone();
+        let rename = {
+            let view = view.clone();
+            move |t: String, _: &mut Window, cx: &mut gpui::App| view.update(cx, |v, cx| {
+                v.e.rename_timeline(&t);
+                cx.notify();
+            })
+        };
+        // Double-click the name to rename the timeline.
+        let title = div()
+            .flex()
+            .items_center()
+            .gap(px(6.0))
+            .min_w_0()
+            .child(label(icons::TIMELINE, &fonts::semibold(12.0), theme::TEXT))
+            .child(editable_label("tl-title", name.clone(), &fonts::semibold(12.0), theme::TEXT, rename).edit_width(200.0));
+        left = left.child(with_tooltip(div().id("tl-title-tip").min_w_0().child(title), &format!("{name} (double-click to rename)"))).child(div().w(px(14.0)).flex_none());
     }
     left = left
         .child(tool(&view, "tl-select", icons::POINTER, "Selection mode (A)", e.tool == Tool::Select, |e| e.tool = Tool::Select))

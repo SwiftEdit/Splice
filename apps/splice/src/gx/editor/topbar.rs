@@ -4,7 +4,7 @@
 use super::EditorView;
 use crate::editor::Page;
 use gpui::{div, img, prelude::*, px, Context, Entity, Window};
-use splice_ui::gp::controls::{menu_button, MenuItem};
+use splice_ui::gp::controls::{editable_label, menu_button, MenuItem};
 use splice_ui::gp::widgets::{label, tab_toggle, FontExt};
 use splice_ui::gp::{brand, fonts, theme, window as chrome};
 use splice_ui::icons;
@@ -59,7 +59,14 @@ pub fn show(v: &mut EditorView, window: &mut Window, cx: &mut Context<EditorView
                 .flex()
                 .items_center()
                 .justify_center()
-                .child(label(title, &fonts::semibold(13.0), theme::TEXT))
+                // Double-click the project name to rename the project.
+                .child(editable_label("project-title", title, &fonts::semibold(13.0), theme::TEXT, {
+                    let view = cx.entity();
+                    move |t, _, cx| view.update(cx, |v, cx| {
+                        v.e.rename_project(&t);
+                        cx.notify();
+                    })
+                }).edit_width(240.0))
                 .child(label(state, &fonts::regular(11.0), theme::TEXT_FAINT).ml(px(10.0)).mr(px(-10.0 - 34.0))),
         )
         .child(
@@ -70,9 +77,10 @@ pub fn show(v: &mut EditorView, window: &mut Window, cx: &mut Context<EditorView
                 .size_full()
                 .flex()
                 .items_center()
-                .child(left)
+                // Menus and toggles block the drag area under them.
+                .child(left.occlude())
                 .child(div().flex_1())
-                .child(right)
+                .child(right.occlude())
                 .child(chrome::buttons(window, HEIGHT - 1.0, true)),
         )
 }

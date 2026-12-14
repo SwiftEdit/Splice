@@ -186,7 +186,8 @@ pub fn render<T: 'static>(d: &mut LayoutDesigner, window: &mut Window, cx: &mut 
         .with_priority(3)
     });
     let close = send(q, &view, || Action::Cancel);
-    Some(div().child(modal("layout-designer", body, close)).children(tip).into_any_element())
+    // Covers the window: the modal fills its parent and centres in it.
+    Some(div().absolute().top_0().left_0().size_full().child(modal("layout-designer", body, close)).children(tip).into_any_element())
 }
 
 /// Left column: the user's own layouts, then the built-in presets.

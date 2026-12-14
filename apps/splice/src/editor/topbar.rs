@@ -2,7 +2,7 @@
 //! project name, window buttons. The empty space moves the window.
 
 use super::{Editor, Page};
-use egui::{Align, Align2, Button, Layout, RichText, Ui};
+use egui::{Align, Align2, Button, Layout, Rect, RichText, Ui};
 use splice_ui::widgets::tab_toggle;
 use splice_ui::{fonts, icons, theme, window};
 
@@ -14,9 +14,20 @@ pub fn show(e: &mut Editor, ui: &mut Ui) {
     ui.painter().line_segment([rect.left_bottom(), rect.right_bottom()], egui::Stroke::new(1.0, theme::LINE));
     let title = e.project.name.clone();
     let state = if e.dirty { "Edited" } else { "Saved" };
+    use crate::editor::rename::Rename;
     let p = ui.painter();
-    let r = p.text(rect.center(), Align2::CENTER_CENTER, &title, fonts::semibold(13.0), theme::TEXT);
-    p.text(r.right_center() + egui::vec2(10.0, 0.0), Align2::LEFT_CENTER, state, fonts::regular(11.0), theme::TEXT_FAINT);
+    let galley = p.layout_no_wrap(title.clone(), fonts::semibold(13.0), theme::TEXT);
+    let r = Align2::CENTER_CENTER.anchor_size(rect.center(), galley.size());
+    if e.is_renaming(Rename::Project) {
+        e.rename_field(ui, Rename::Project, Rect::from_center_size(rect.center(), egui::vec2(240.0, 22.0)));
+    } else {
+        ui.painter().galley(r.min, galley, theme::TEXT);
+        // Double-click the project name to rename the project.
+        let resp = ui.interact(r, ui.scope_id().with("project-title"), egui::Sense::click());
+        e.rename_on_double_click(&resp, Rename::Project);
+    }
+    let r = if e.is_renaming(Rename::Project) { Rect::from_center_size(rect.center(), egui::vec2(240.0, 22.0)) } else { r };
+    ui.painter().text(r.right_center() + egui::vec2(10.0, 0.0), Align2::LEFT_CENTER, state, fonts::regular(11.0), theme::TEXT_FAINT);
     let controls = rect.with_max_x(rect.right() - window::buttons_width(true));
     ui.scope_builder(egui::UiBuilder::new().max_rect(controls), |ui| {
         ui.horizontal_centered(|ui| {

@@ -5,7 +5,7 @@
 //! the new one in `on_change`. Transient state (dragging, open, editing)
 //! lives in GPUI keyed element state.
 
-use super::fonts;
+use super::fonts::{self, FontId};
 use super::input::{InputEvent, TextInput};
 use super::paint::{self, Painter};
 use super::theme;
@@ -15,6 +15,7 @@ use gpui::{
     anchored, canvas, deferred, div, prelude::*, px, AnyElement, Anchor, App, ElementId, Entity, Hitbox, HitboxBehavior, MouseButton, MouseDownEvent,
     MouseMoveEvent, MouseUpEvent, SharedString, Window,
 };
+use gpui::Hsla;
 use std::ops::RangeInclusive;
 use std::rc::Rc;
 
@@ -337,8 +338,29 @@ pub fn menu_list(items: Vec<MenuItem>, min_width: f32, close: Rc<dyn Fn(&mut Win
     list
 }
 
+/// Whether a menu is open. `closed_at` is when a press outside closed it:
+/// a press on its own button closes it first, and the click that follows
+/// must not open it again.
 #[derive(Default)]
-struct Open(bool);
+struct Open(bool, Option<std::time::Instant>);
+
+impl Open {
+    fn toggle(&mut self) {
+        let just_closed = self.1.take().is_some_and(|t| t.elapsed() < std::time::Duration::from_millis(400));
+        self.0 = !self.0 && !just_closed;
+    }
+
+    fn close_outside(&mut self) {
+        if self.0 {
+            self.0 = false;
+            self.1 = Some(std::time::Instant::now());
+        }
+    }
+}
+
+/// Menus draw above modal dialogs (priority 2), so dropdowns inside a
+/// dialog are visible and clickable.
+const MENU_PRIORITY: usize = 3;
 
 /// egui `ComboBox`: shows the selected text and a ▼, opens a menu below.
 #[derive(IntoElement)]
@@ -362,7 +384,7 @@ impl ComboBox {
 
 impl RenderOnce for ComboBox {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
-        let open = window.use_keyed_state(self.id.clone(), cx, |_, _| Open(false));
+        let open = window.use_keyed_state(self.id.clone(), cx, |_, _| Open::default());
         let is_open = open.read(cx).0;
         let (o1, o2) = (open.clone(), open.clone());
         let mut button = div()
@@ -382,7 +404,7 @@ impl RenderOnce for ComboBox {
             .child(div().flex_1().min_w_0().overflow_hidden().text_ellipsis().whitespace_nowrap().child(self.text))
             .child(triangle())
             .on_click(move |_, _, cx| o1.update(cx, |o, cx| {
-                o.0 = !o.0;
+                o.toggle();
                 cx.notify();
             }));
         if let Some(w) = self.width {
@@ -392,11 +414,15 @@ impl RenderOnce for ComboBox {
         if is_open {
             let close: Rc<dyn Fn(&mut Window, &mut App)> = Rc::new(move |_, cx| o2.update(cx, |o, cx| {
                 o.0 = false;
+                o.1 = None;
                 cx.notify();
             }));
-            let close_out = close.clone();
-            let menu = menu_list((self.items)(), self.width.unwrap_or(120.0), close).on_mouse_down_out(move |_, window, cx| close_out(window, cx));
-            root = root.child(deferred(anchored().anchor(Anchor::TopLeft).snap_to_window().child(div().mt(px(22.0)).child(menu))).with_priority(1));
+            let o3 = open.clone();
+            let menu = menu_list((self.items)(), self.width.unwrap_or(120.0), close).on_mouse_down_out(move |_, _, cx| o3.update(cx, |o, cx| {
+                o.close_outside();
+                cx.notify();
+            }));
+            root = root.child(deferred(anchored().anchor(Anchor::TopLeft).snap_to_window().child(div().mt(px(22.0)).child(menu))).with_priority(MENU_PRIORITY));
         }
         root
     }
@@ -417,13 +443,13 @@ pub fn menu_button(id: impl Into<ElementId>, trigger: gpui::Div, min_width: f32,
 
 impl RenderOnce for MenuButton {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
-        let open = window.use_keyed_state(self.id.clone(), cx, |_, _| Open(false));
+        let open = window.use_keyed_state(self.id.clone(), cx, |_, _| Open::default());
         let is_open = open.read(cx).0;
-        let (o1, o2) = (open.clone(), open);
+        let (o1, o2, o3) = (open.clone(), open.clone(), open);
         let trigger = self.trigger.id(self.id.clone()).rounded(px(4.0)).when(is_open, |d| d.bg(theme::BG_WIDGET)).hover(|s| s.bg(theme::BG_HOVER)).on_click(
             move |_, _, cx| {
                 o1.update(cx, |o, cx| {
-                    o.0 = !o.0;
+                    o.toggle();
                     cx.notify();
                 })
             },
@@ -433,12 +459,16 @@ impl RenderOnce for MenuButton {
             let close: Rc<dyn Fn(&mut Window, &mut App)> = Rc::new(move |_, cx| {
                 o2.update(cx, |o, cx| {
                     o.0 = false;
+                o.1 = None;
                     cx.notify();
                 })
             });
-            let close_out = close.clone();
-            let menu = menu_list((self.items)(), self.min_width, close).on_mouse_down_out(move |_, window, cx| close_out(window, cx));
-            root = root.child(deferred(anchored().anchor(Anchor::TopLeft).snap_to_window().child(div().mt(px(24.0)).child(menu))).with_priority(1));
+            let o3 = o3.clone();
+            let menu = menu_list((self.items)(), self.min_width, close).on_mouse_down_out(move |_, _, cx| o3.update(cx, |o, cx| {
+                o.close_outside();
+                cx.notify();
+            }));
+            root = root.child(deferred(anchored().anchor(Anchor::TopLeft).snap_to_window().child(div().mt(px(24.0)).child(menu))).with_priority(MENU_PRIORITY));
         }
         root
     }
@@ -551,5 +581,97 @@ impl RenderOnce for Splitter {
         )
         .absolute();
         if vertical { el.w(px(6.0)).h_full() } else { el.h(px(6.0)).w_full() }
+    }
+}
+
+// ---------------------------------------------------------- editable label
+
+/// A label that turns into a text field on double-click. Enter, Escape or a
+/// click elsewhere finishes; a changed, non-empty text goes to `on_commit`.
+#[derive(IntoElement)]
+pub struct EditableLabel {
+    id: ElementId,
+    text: SharedString,
+    font: FontId,
+    color: Hsla,
+    width: f32,
+    on_commit: Rc<dyn Fn(String, &mut Window, &mut App)>,
+}
+
+pub fn editable_label(id: impl Into<ElementId>, text: impl Into<SharedString>, font: &FontId, color: impl Into<Hsla>, on_commit: impl Fn(String, &mut Window, &mut App) + 'static) -> EditableLabel {
+    EditableLabel { id: id.into(), text: text.into(), font: font.clone(), color: color.into(), width: 220.0, on_commit: Rc::new(on_commit) }
+}
+
+impl EditableLabel {
+    /// Width of the text field while editing.
+    pub fn edit_width(mut self, w: f32) -> Self {
+        self.width = w;
+        self
+    }
+}
+
+#[derive(Default)]
+struct EditState {
+    editor: Option<Entity<TextInput>>,
+}
+
+impl RenderOnce for EditableLabel {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let state = window.use_keyed_state(self.id.clone(), cx, |_, _| EditState::default());
+        if let Some(editor) = state.read(cx).editor.clone() {
+            return div()
+                .id(self.id)
+                .w(px(self.width))
+                .h(px(22.0))
+                .px(px(4.0))
+                .flex()
+                .items_center()
+                .rounded(px(4.0))
+                .bg(theme::BG_DEEP)
+                .border_1()
+                .border_color(theme::ACCENT)
+                .occlude()
+                .child(editor)
+                .into_any_element();
+        }
+        let text = self.text.clone();
+        let on_commit = self.on_commit.clone();
+        div()
+            .id(self.id)
+            .min_w_0()
+            .occlude()
+            .child(label(self.text, &self.font, self.color))
+            .on_click(move |ev, window, cx| {
+                if ev.click_count() < 2 {
+                    return;
+                }
+                cx.stop_propagation();
+                let editor = cx.new(|cx| TextInput::new(cx, text.clone()));
+                editor.update(cx, |e, cx| e.focus_all(window, cx));
+                let (st, on_commit, old) = (state.clone(), on_commit.clone(), text.clone());
+                window
+                    .subscribe(&editor, cx, move |_, ev: &InputEvent, window, cx| {
+                        let commit = match ev {
+                            InputEvent::Submitted(t) => Some(t.clone()),
+                            InputEvent::Blurred(t) => Some(t.clone()),
+                            _ => None,
+                        };
+                        if let Some(t) = commit {
+                            if !t.trim().is_empty() && t.trim() != old.as_ref() {
+                                on_commit(t.trim().to_string(), window, cx);
+                            }
+                            st.update(cx, |s, cx| {
+                                s.editor = None;
+                                cx.notify();
+                            });
+                        }
+                    })
+                    .detach();
+                state.update(cx, |s, cx| {
+                    s.editor = Some(editor);
+                    cx.notify();
+                });
+            })
+            .into_any_element()
     }
 }

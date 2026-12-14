@@ -12,8 +12,18 @@ pub fn show(e: &mut Editor, ui: &mut Ui, rect: Rect) {
         ui.horizontal_centered(|ui| {
             ui.spacing_mut().item_spacing.x = 3.0;
             if w > 740.0 {
-                let name = format!("{}  {}", icons::TIMELINE, e.project.timeline.name);
-                ui.add(egui::Label::new(egui::RichText::new(name).font(fonts::semibold(12.0))).truncate()).on_hover_text(&e.project.timeline.name);
+                use crate::editor::rename::Rename;
+                if e.is_renaming(Rename::Timeline) {
+                    ui.label(egui::RichText::new(icons::TIMELINE).font(fonts::semibold(12.0)));
+                    let (r, _) = ui.allocate_exact_size(egui::vec2(200.0, 20.0), egui::Sense::hover());
+                    e.rename_field(ui, Rename::Timeline, r);
+                } else {
+                    // Double-click the name to rename the timeline.
+                    let name = format!("{}  {}", icons::TIMELINE, e.project.timeline.name);
+                    let tip = format!("{} (double-click to rename)", e.project.timeline.name);
+                    let resp = ui.add(egui::Label::new(egui::RichText::new(name).font(fonts::semibold(12.0))).truncate().sense(egui::Sense::click())).on_hover_text(tip);
+                    e.rename_on_double_click(&resp, Rename::Timeline);
+                }
                 ui.add_space(14.0);
             }
             if icon_button(ui, icons::POINTER, "Selection mode (A)", e.tool == Tool::Select).clicked() {

@@ -241,8 +241,7 @@ pub fn load_project(path: &std::path::Path, settings: &mut AppSettings) -> Optio
             let folder = o.project.path.clone().unwrap_or_default();
             let shown = |p: &std::path::Path| p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
             let note = if o.upgraded_from.is_some() {
-                settings.recent.retain(|r| r.path != path);
-                settings.save();
+                settings.forget_recent(path);
                 Some(format!("Upgraded to Splice Project Format v2 in “{}”. The old file was kept.", shown(&folder)))
             } else {
                 o.unpacked_from.as_ref().map(|_| format!("Unpacked into “{}”", shown(&folder)))

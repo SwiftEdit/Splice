@@ -5,6 +5,7 @@
 
 use super::media_pool_card::{self, Menu};
 use super::EditorView;
+use crate::editor::builtin;
 use crate::editor::media_pool::{visible, PoolState, Smart};
 use gpui::{
     div, prelude::*, px, uniform_list, AnyElement, Context, Div, ElementId, Entity, RenderImage, SharedString, Stateful, UniformListScrollHandle,
@@ -13,7 +14,7 @@ use gpui::{
 use splice_core::MediaId;
 use splice_ui::gp::input::{InputEvent, TextInput};
 use splice_ui::gp::paint::paint_canvas;
-use splice_ui::gp::widgets::{icon_button, label, label_fit};
+use splice_ui::gp::widgets::{icon_button, label, label_fit, with_tooltip};
 use splice_ui::gp::{fonts, theme, Align2, Vec2};
 use splice_ui::icons;
 use std::collections::HashMap;
@@ -102,7 +103,7 @@ fn bin_list(v: &mut EditorView, cx: &mut Context<EditorView>) -> Div {
     let e = &v.e;
     let mut col = div().w(px(124.0)).flex_none().h_full().bg(theme::BG).px(px(6.0)).py(px(8.0)).flex().flex_col().gap(px(5.0)).overflow_hidden().child(section("BINS"));
     for (i, bin) in e.project.bins.iter().enumerate() {
-        let count = e.project.media.iter().filter(|m| bin == "Master" || m.bin == *bin).count();
+        let count = e.project.media.iter().filter(|m| (bin == "Master" && m.bin != builtin::BIN) || m.bin == *bin).count();
         let active = e.pool.smart.is_none() && e.pool.bin == *bin;
         let icon = if active { icons::FOLDER_OPEN } else { icons::FOLDER };
         let name = bin.clone();
@@ -121,7 +122,13 @@ fn bin_list(v: &mut EditorView, cx: &mut Context<EditorView>) -> Div {
             cx.notify();
         })));
     }
-    col
+    col = col.child(section("LIBRARY").mt(px(10.0)));
+    let active = e.pool.smart.is_none() && e.pool.bin == builtin::BIN;
+    let row = sidebar_row("pool-builtin", icons::PACKAGE, builtin::BIN, Some(builtin::count()), active);
+    col.child(with_tooltip(row, "Black, white, chroma colours, bars, tone, countdown and gradients").on_click(cx.listener(|this, _, _, cx| {
+        this.e.open_builtin_bin();
+        cx.notify();
+    })))
 }
 
 fn columns(width: f32) -> usize {

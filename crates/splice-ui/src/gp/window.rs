@@ -27,6 +27,8 @@ pub fn titlebar() -> Option<TitlebarOptions> {
 }
 
 /// Makes `el` move the window; double-click maximises when allowed.
+/// Controls drawn over it must `occlude()` (see `blocks_drag`), or presses
+/// on them move the window instead.
 pub fn drag_area(el: Stateful<Div>, maximizable: bool) -> Stateful<Div> {
     el.window_control_area(WindowControlArea::Drag)
         .on_mouse_down(MouseButton::Left, move |ev, window, _| {
@@ -65,6 +67,9 @@ fn button(id: &'static str, glyph: &'static str, size: f32, danger: bool, area: 
         .text_color(theme::TEXT_DIM)
         .hover(move |s| s.bg(hover_bg).text_color(theme::TEXT))
         .child(glyph)
+        // Blocks the drag area under the title bar: GPUI reports the first
+        // control area under the mouse, and the drag area comes first.
+        .occlude()
         .window_control_area(area)
         .when(cfg!(not(target_os = "windows")), |el| {
             el.on_click(move |_, window, cx| {

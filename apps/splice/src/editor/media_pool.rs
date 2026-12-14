@@ -35,6 +35,10 @@ impl Default for PoolState {
 }
 
 pub(crate) fn visible(state: &PoolState, m: &MediaInfo) -> bool {
+    // Built-ins show only in their own bin (not in Master or smart bins).
+    if m.bin == super::builtin::BIN {
+        return state.smart.is_none() && state.bin == super::builtin::BIN && (state.search.is_empty() || m.name.to_lowercase().contains(&state.search.to_lowercase()));
+    }
     let bin_ok = state.smart.is_some() || state.bin == "Master" || m.bin == state.bin;
     let smart_ok = match state.smart {
         None => true,
@@ -78,7 +82,7 @@ fn bin_list(e: &mut Editor, ui: &mut Ui) {
     };
     section(ui, "BINS");
     for bin in e.project.bins.clone() {
-        let count = e.project.media.iter().filter(|m| bin == "Master" || m.bin == bin).count();
+        let count = e.project.media.iter().filter(|m| (bin == "Master" && m.bin != super::builtin::BIN) || m.bin == bin).count();
         let active = e.pool.smart.is_none() && e.pool.bin == bin;
         let icon = if active { icons::FOLDER_OPEN } else { icons::FOLDER };
         if row(ui, icon, &bin, count, active).clicked() {
@@ -93,6 +97,12 @@ fn bin_list(e: &mut Editor, ui: &mut Ui) {
         if row(ui, icon, label, n, e.pool.smart == Some(smart)).clicked() {
             e.pool.smart = Some(smart);
         }
+    }
+    ui.add_space(10.0);
+    section(ui, "LIBRARY");
+    let active = e.pool.smart.is_none() && e.pool.bin == super::builtin::BIN;
+    if row(ui, icons::PACKAGE, super::builtin::BIN, super::builtin::count(), active).on_hover_text("Black, white, chroma colours, bars, tone, countdown and gradients").clicked() {
+        e.open_builtin_bin();
     }
 }
 

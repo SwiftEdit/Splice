@@ -22,6 +22,8 @@ pub(crate) mod inspector_video;
 pub(crate) mod media_pool;
 mod mixer;
 mod package;
+pub(crate) mod builtin;
+pub(crate) mod rename;
 pub(crate) mod project_export;
 mod project_export_view;
 pub mod prefs;
@@ -113,10 +115,14 @@ pub struct Editor {
     coalesce: Option<(String, Instant)>,
     pub dirty: bool,
     package: Option<package::PackageJob>,
+    builtin_job: Option<builtin::BuiltinJob>,
     /// The open "Export Project" dialog and a running export.
     pub export_dialog: Option<project_export::ExportDialog>,
     export_job: Option<project_export::ExportJob>,
     pub settings_open: bool,
+    /// Name being edited in place: what, the text, and whether the field
+    /// still has to take the focus (egui).
+    pub(crate) renaming: Option<(rename::Rename, String, bool)>,
     pub settings_page: usize,
     /// User preferences; the app saves them when they change.
     pub prefs: crate::prefs::Prefs,
@@ -156,6 +162,8 @@ impl Editor {
             coalesce: None,
             dirty: false,
             package: None,
+            builtin_job: None,
+            renaming: None,
             export_dialog: None,
             export_job: None,
             settings_open: false,
@@ -199,6 +207,7 @@ impl Editor {
     pub fn tick(&mut self, egui: Option<&egui::Context>) {
         let new_media = self.assets.poll(egui, &mut self.project, &self.engine);
         self.place_pending(&new_media);
+        self.poll_builtins();
         if let Some(mut d) = self.demo.take() {
             d.tick(self);
             self.demo = Some(d);
@@ -209,7 +218,7 @@ impl Editor {
     /// Something is moving (playback, scrubbing, imports, demo build): draw
     /// every frame.
     pub fn animating(&self) -> bool {
-        self.engine.is_playing() || self.engine.is_scrubbing() || self.assets.busy() || self.demo.as_ref().is_some_and(|d| !d.assembled)
+        self.engine.is_playing() || self.engine.is_scrubbing() || self.assets.busy() || self.builtins_pending() || self.demo.as_ref().is_some_and(|d| !d.assembled)
     }
 
     /// Imports dropped files into the Master bin.

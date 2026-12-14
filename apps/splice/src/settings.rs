@@ -1,4 +1,5 @@
-//! Persistent user settings: recent projects and preferences.
+//! Persistent user settings: preferences in `settings.ron`, recent
+//! projects in `recent.db` (SQLite, see `crate::recent`).
 
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
@@ -12,7 +13,10 @@ pub struct RecentProject {
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct AppSettings {
-    #[serde(default)]
+    /// Recent projects, newest first: a copy of `recent.db`. Older
+    /// versions kept them in the settings file; they move to the database
+    /// on load and are not written back.
+    #[serde(default, skip_serializing)]
     pub recent: Vec<RecentProject>,
     #[serde(default)]
     pub prefs: crate::prefs::Prefs,
@@ -34,7 +38,14 @@ pub fn documents_dir() -> PathBuf {
 impl AppSettings {
     /// `settings.ron` (an old `settings.json` is migrated).
     pub fn load() -> Self {
-        splice_core::config_file::load(&config_dir(), "settings").unwrap_or_default()
+        let mut s: Self = splice_core::config_file::load(&config_dir(), "settings").unwrap_or_default();
+        let db = crate::recent::db();
+        if !s.recent.is_empty() {
+            db.import(&s.recent);
+            s.save();
+        }
+        s.recent = db.list();
+        s
     }
 
     pub fn save(&self) {
@@ -42,10 +53,15 @@ impl AppSettings {
     }
 
     pub fn touch_recent(&mut self, name: &str, path: PathBuf) {
-        self.recent.retain(|r| r.path != path);
-        let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
-        self.recent.insert(0, RecentProject { name: name.into(), path, opened: now });
-        self.recent.truncate(12);
-        self.save();
+        let db = crate::recent::db();
+        db.touch(name, &path);
+        self.recent = db.list();
+    }
+
+    /// Drops a project from Recent Projects (it moved or was upgraded).
+    pub fn forget_recent(&mut self, path: &std::path::Path) {
+        let db = crate::recent::db();
+        db.remove(path);
+        self.recent = db.list();
     }
 }

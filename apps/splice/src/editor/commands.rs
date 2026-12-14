@@ -166,6 +166,24 @@ impl Editor {
         });
     }
 
+    /// Renames the timeline (undoable). Empty names are ignored.
+    pub fn rename_timeline(&mut self, name: &str) {
+        let name = name.trim().to_string();
+        if !name.is_empty() {
+            self.edit("Rename Timeline", |tl| tl.name = name);
+        }
+    }
+
+    /// Renames the project (the name inside the project; its folder keeps
+    /// its name). Empty names are ignored.
+    pub fn rename_project(&mut self, name: &str) {
+        let name = name.trim();
+        if !name.is_empty() && name != self.project.name {
+            self.project.name = name.to_string();
+            self.dirty = true;
+        }
+    }
+
     pub fn save(&mut self, save_as: bool) {
         // A project is a folder (Splice Project Format v2); the dialog asks
         // for its name and place.
