@@ -203,7 +203,9 @@ pub(crate) fn project_facts(path: &std::path::Path) -> Vec<(String, String)> {
         return vec![("Status".into(), "Could not read project file".into()), ("Location".into(), path.display().to_string())];
     };
     let tl = &p.timeline;
-    let folder = path.parent().map(|d| crate::editor::elide(&d.display().to_string(), 30)).unwrap_or_default();
+    // Format 2: the project is the folder; format 1: the file's folder.
+    let place = if path.is_dir() { Some(path) } else { path.parent() };
+    let folder = place.map(|d| crate::editor::elide(&d.display().to_string(), 30)).unwrap_or_default();
     vec![
         ("Format".into(), format!("{} × {} · {}", tl.width, tl.height, ratio_label(tl.width, tl.height))),
         ("Frame rate".into(), format!("{} fps", tl.rate.label())),

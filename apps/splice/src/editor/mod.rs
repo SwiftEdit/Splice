@@ -22,6 +22,8 @@ pub(crate) mod inspector_video;
 pub(crate) mod media_pool;
 mod mixer;
 mod package;
+pub(crate) mod project_export;
+mod project_export_view;
 pub mod prefs;
 mod pagebar;
 mod shortcuts;
@@ -111,6 +113,9 @@ pub struct Editor {
     coalesce: Option<(String, Instant)>,
     pub dirty: bool,
     package: Option<package::PackageJob>,
+    /// The open "Export Project" dialog and a running export.
+    pub export_dialog: Option<project_export::ExportDialog>,
+    export_job: Option<project_export::ExportJob>,
     pub settings_open: bool,
     pub settings_page: usize,
     /// User preferences; the app saves them when they change.
@@ -151,6 +156,8 @@ impl Editor {
             coalesce: None,
             dirty: false,
             package: None,
+            export_dialog: None,
+            export_job: None,
             settings_open: false,
             settings_page: 0,
             prefs: settings.prefs.clone(),
@@ -245,6 +252,7 @@ impl Editor {
             self.apply_layout(target, layout);
         }
         self.package_ui(&ctx);
+        self.export_dialog_ui(&ctx);
         self.settings_ui(&ctx);
         self.paint_toast(&ctx);
         self.autosave();

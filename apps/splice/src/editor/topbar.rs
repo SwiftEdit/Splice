@@ -67,6 +67,9 @@ fn file_menu(e: &mut Editor, ui: &mut Ui) {
         e.save_with_media();
     }
     ui.label(RichText::new("Copies all video and audio files into the\nproject folder, to open it on another computer.").font(fonts::regular(10.5)).color(theme::TEXT_FAINT));
+    if item(ui, icons::DOWNLOAD, "Export Project…", "") {
+        e.export_project_dialog();
+    }
     ui.separator();
     if item(ui, icons::IMPORT, "Import Media…", "Ctrl+I") {
         e.import_dialog();

@@ -10,7 +10,7 @@ mod settings_pages;
 use super::EditorView;
 use gpui::{div, prelude::*, px, relative, AnyElement, Context, Window};
 use splice_ui::gp::controls::modal;
-use splice_ui::gp::widgets::{button, label, FontExt};
+use splice_ui::gp::widgets::{button, checkbox, label, primary_button, FontExt};
 use splice_ui::gp::{fonts, theme};
 
 /// Everything shown on top of the editor this frame (same order as egui).
@@ -26,6 +26,7 @@ pub fn show(v: &mut EditorView, window: &mut Window, cx: &mut Context<EditorView
     }
     out.extend(crate::gx::designer::render(&mut v.e.designer, window, cx));
     out.extend(package(v, cx));
+    out.extend(export_dialog(v, cx));
     out.extend(settings::show(v, window, cx));
     out
 }
@@ -67,7 +68,7 @@ fn package(v: &mut EditorView, cx: &mut Context<EditorView>) -> Option<AnyElemen
         .flex_col()
         .gap(px(5.0))
         .font_id(&fonts::body())
-        .child(label("Saving project with media", &fonts::semibold(15.0), theme::TEXT).mb(px(4.0)))
+        .child(label(progress.title, &fonts::semibold(15.0), theme::TEXT).mb(px(4.0)))
         .child(label(progress.text, &fonts::body(), theme::TEXT_DIM))
         .child(div().h(px(5.0)).flex_none())
         .child(bar)
@@ -75,4 +76,51 @@ fn package(v: &mut EditorView, cx: &mut Context<EditorView>) -> Option<AnyElemen
         .child(div().flex().justify_end().child(cancel));
     // Like egui: a click outside does not close it.
     Some(modal("package-modal", body, |_, _| {}))
+}
+
+/// "Export Project" dialog (`crate::editor::project_export`).
+fn export_dialog(v: &mut EditorView, cx: &mut Context<EditorView>) -> Option<AnyElement> {
+    let d = v.e.export_dialog.as_ref()?;
+    let (intro, option, hint) = d.texts(&v.e.project.name);
+    let linked = d.options.linked_media;
+    let mut body = div()
+        .w(px(434.0))
+        .p(px(6.0))
+        .bg(theme::BG_HEADER)
+        .border_1()
+        .border_color(theme::LINE_SOFT)
+        .rounded(px(6.0))
+        .shadow_lg()
+        .flex()
+        .flex_col()
+        .gap(px(5.0))
+        .font_id(&fonts::body())
+        .child(label("Export Project", &fonts::semibold(15.0), theme::TEXT).mb(px(4.0)))
+        .child(div().text_color(theme::TEXT_DIM).child(intro))
+        .child(div().h(px(3.0)).flex_none());
+    if let Some(option) = option {
+        body = body.child(checkbox("export-linked", linked, &option).on_click(cx.listener(|this, _, _, cx| {
+            if let Some(d) = &mut this.e.export_dialog {
+                d.options.linked_media = !d.options.linked_media;
+            }
+            cx.notify();
+        })));
+    }
+    let cancel = button("export-cancel", "Cancel").on_click(cx.listener(|this, _, _, cx| {
+        this.e.export_dialog = None;
+        cx.notify();
+    }));
+    let export = primary_button("export-go", "Export…").on_click(cx.listener(|this, _, _, cx| {
+        this.e.start_project_export();
+        cx.notify();
+    }));
+    body = body
+        .child(div().font_id(&fonts::regular(11.0)).text_color(theme::TEXT_FAINT).child(hint))
+        .child(div().h(px(7.0)).flex_none())
+        .child(div().flex().justify_end().gap(px(6.0)).child(cancel).child(export));
+    let view = cx.entity();
+    Some(modal("export-modal", body, move |_, cx| view.update(cx, |this, cx| {
+        this.e.export_dialog = None;
+        cx.notify();
+    })))
 }

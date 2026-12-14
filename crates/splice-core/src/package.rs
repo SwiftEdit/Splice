@@ -14,7 +14,8 @@ pub fn to_stored(project: &Project, dir: &Path) -> Project {
     let mut p = project.clone();
     for m in &mut p.media {
         if let Ok(rel) = m.path.strip_prefix(dir) {
-            m.path = rel.to_path_buf();
+            // `/` on every system, so the folder can move between them.
+            m.path = rel.components().map(|c| c.as_os_str().to_string_lossy()).collect::<Vec<_>>().join("/").into();
         }
     }
     p
@@ -122,10 +123,9 @@ mod tests {
             file_size: 1,
             bin: "Master".into(),
         });
-        let file = tmp.join("P.splice");
-        p.save(&file).unwrap();
-        assert!(std::fs::read_to_string(&file).unwrap().contains("\"Media"));
-        let loaded = Project::load(&file).unwrap();
+        p.save(&tmp).unwrap();
+        assert!(std::fs::read_to_string(tmp.join(crate::format::LIBRARY_FILE)).unwrap().contains("\"Media"));
+        let loaded = Project::load(&tmp).unwrap();
         assert_eq!(loaded.media[0].path, clip);
         let (items, missing) = plan(&loaded, &tmp.join("copy"));
         assert_eq!(items.len(), 1);

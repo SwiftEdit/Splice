@@ -20,6 +20,7 @@ pub fn id(settings: &mut AppSettings) -> uuid::Uuid {
     id
 }
 
+#[allow(dead_code)] // used by features while they are in rollout
 /// This installation's bucket for `feature`, 0..100. Stable across starts
 /// and versions; independent between features.
 pub fn bucket(id: uuid::Uuid, feature: &str) -> u8 {
@@ -32,6 +33,7 @@ pub fn bucket(id: uuid::Uuid, feature: &str) -> u8 {
     (h % 100) as u8
 }
 
+#[allow(dead_code)] // used by features while they are in rollout
 /// Whether `feature`, rolled out to `percent` % of installations, is on here.
 pub fn enabled(id: uuid::Uuid, feature: &str, percent: u8) -> bool {
     bucket(id, feature) < percent.min(100)

@@ -100,6 +100,7 @@ fn file_menu(view: &Entity<EditorView>) -> impl FnOnce() -> Vec<MenuItem> + 'sta
             cmd(&view, icons::COPY, "Save Project As…", "Ctrl+Shift+S", |v| v.e.save(true)),
             cmd(&view, icons::PACKAGE, "Save Project with Media…", "", |v| v.e.save_with_media()),
             MenuItem::Note("Copies all video and audio files into the\nproject folder, to open it on another computer.".into()),
+            cmd(&view, icons::DOWNLOAD, "Export Project…", "", |v| v.e.export_project_dialog()),
             MenuItem::Separator,
             cmd(&view, icons::IMPORT, "Import Media…", "Ctrl+I", |v| v.e.import_dialog()),
             cmd(&view, icons::EXPORT, "Export…", "", |v| v.e.page = Page::Deliver),

@@ -1,12 +1,12 @@
 //! "Save Project with Media": copies every media file into a new project
-//! folder (`<Name>/Media/…` + `<Name>.splice`) on a worker thread, so the
-//! folder can be opened on another computer.
+//! project folder (`<Name>/Media/…`) on a worker thread, so the folder can
+//! be opened on another computer.
 
 use super::Editor;
 use splice_core::package::{self, CopyItem};
 use splice_ui::{fonts, theme};
 use std::io::{Read, Write};
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Arc;
 use std::thread::JoinHandle;
@@ -21,8 +21,10 @@ pub struct PackageJob {
     worker: Option<JoinHandle<std::io::Result<()>>>,
 }
 
-/// What the "Saving project with media" window shows.
+/// What the progress window (Save with Media, Export Project) shows.
 pub struct PackageProgress {
+    /// Window title.
+    pub title: &'static str,
     /// "Copying N files to <folder>".
     pub text: String,
     /// 0..=1.
@@ -48,6 +50,9 @@ impl Editor {
     /// Finishes the job when the copy thread is done; otherwise returns
     /// what the progress window shows (`None` when nothing is copying).
     pub fn package_progress(&mut self) -> Option<PackageProgress> {
+        if let Some((frac, text)) = self.export_progress() {
+            return Some(PackageProgress { title: "Exporting project", text, frac });
+        }
         let job = self.package.as_mut()?;
         if job.worker.as_ref().is_some_and(|w| w.is_finished()) {
             let result = job.worker.take().map(|w| w.join().unwrap_or_else(|_| Err(std::io::Error::other("copy thread panicked"))));
@@ -57,12 +62,15 @@ impl Editor {
         }
         let frac = if job.total == 0 { 1.0 } else { job.done.load(Ordering::Relaxed) as f32 / job.total as f32 };
         let text = format!("Copying {} files to {}", job.items.len(), super::elide(&job.folder.display().to_string(), 44));
-        Some(PackageProgress { text, frac })
+        Some(PackageProgress { title: "Saving project with media", text, frac })
     }
 
     /// "Cancel" in the progress window.
     pub fn cancel_package(&self) {
         if let Some(job) = &self.package {
+            job.cancel.store(true, Ordering::Relaxed);
+        }
+        if let Some(job) = &self.export_job {
             job.cancel.store(true, Ordering::Relaxed);
         }
     }
@@ -73,7 +81,7 @@ impl Editor {
         let mut cancel = false;
         egui::Modal::new(egui::Id::unique("package-modal")).show(ctx, |ui| {
             ui.set_width(420.0);
-            ui.label(egui::RichText::new("Saving project with media").font(fonts::semibold(15.0)).color(theme::TEXT));
+            ui.label(egui::RichText::new(progress.title).font(fonts::semibold(15.0)).color(theme::TEXT));
             ui.add_space(4.0);
             ui.label(egui::RichText::new(&progress.text).color(theme::TEXT_DIM));
             ui.add_space(10.0);
@@ -107,16 +115,11 @@ impl Editor {
                 m.path = item.to.clone();
             }
         }
-        let file = job.folder.join(format!("{}.{}", folder_name(&job.folder), splice_core::project::PROJECT_EXTENSION));
-        self.write_project(file);
+        self.write_project(job.folder.clone());
         if job.missing > 0 {
             self.toast(format!("Saved, but {} missing file(s) could not be copied", job.missing));
         }
     }
-}
-
-fn folder_name(dir: &Path) -> String {
-    dir.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| "Project".into())
 }
 
 fn copy_all(items: &[CopyItem], done: &AtomicU64, cancel: &AtomicBool) -> std::io::Result<()> {

@@ -62,8 +62,11 @@ impl SpliceApp {
     }
 
     fn open_path(&mut self, ctx: &egui::Context, path: PathBuf) {
-        if let Some(p) = load_project(&path) {
+        if let Some((p, note)) = load_project(&path, &mut self.settings) {
             self.open_editor(ctx, p, None);
+            if let (Stage::Editor(e), Some(note)) = (&mut self.stage, note) {
+                e.toast(note);
+            }
         }
     }
 }
@@ -189,7 +192,20 @@ pub fn project_from_spec(spec: crate::new_project::NewProjectSpec) -> Project {
             tl.add_track(TrackKind::Audio, spec.audio_layout);
         });
     }
-    Project::new(spec.name, tl)
+    let mut project = Project::new(spec.name, tl);
+    // A new project is a folder in Documents/Splice Projects from the start.
+    let folder = splice_core::format::free_folder(&crate::settings::documents_dir(), &folder_name(&project.name));
+    if let Err(e) = project.save(&folder) {
+        log::warn!("could not create the project folder {}: {e}", folder.display());
+    }
+    project
+}
+
+/// `name` without characters that folder names can't have.
+fn folder_name(name: &str) -> String {
+    let clean: String = name.chars().map(|c| if r#"<>:"/\|?*"#.contains(c) || c.is_control() { '_' } else { c }).collect();
+    let clean = clean.trim().trim_end_matches('.').to_string();
+    if clean.is_empty() { "Untitled".into() } else { clean }
 }
 
 /// The "Splice Demo" project (its media is built by `editor::demo`).
@@ -198,15 +214,31 @@ pub fn demo_project() -> Project {
     Project::new("Splice Demo", tl)
 }
 
-/// Asks for a project file.
+/// Asks for a project: the `project.ron` of a project folder, a Splice 1
+/// `.splice` file or an exported `.spliceproj2`.
 pub fn pick_project_file() -> Option<PathBuf> {
-    rfd::FileDialog::new().add_filter("Splice Project", &[splice_core::project::PROJECT_EXTENSION]).pick_file()
+    use splice_core::format::{export, LEGACY_EXTENSION};
+    rfd::FileDialog::new().set_title("Open Project").add_filter("Splice Project", &["ron", LEGACY_EXTENSION, export::EXTENSION]).pick_file()
 }
 
-/// Loads a project, or shows why it could not be opened.
-pub fn load_project(path: &std::path::Path) -> Option<Project> {
-    match Project::load(path) {
-        Ok(p) => Some(p),
+/// Opens a project for editing (a Splice 1 file is upgraded into a project
+/// folder next to it, an exported project unpacked next to it) and keeps
+/// Recent Projects pointing at what was opened. Returns the project and a
+/// message for the editor, or shows why it could not be opened.
+pub fn load_project(path: &std::path::Path, settings: &mut AppSettings) -> Option<(Project, Option<String>)> {
+    match splice_core::format::open(path) {
+        Ok(o) => {
+            let folder = o.project.path.clone().unwrap_or_default();
+            let shown = |p: &std::path::Path| p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+            let note = if o.upgraded_from.is_some() {
+                settings.recent.retain(|r| r.path != path);
+                settings.save();
+                Some(format!("Upgraded to Splice Project Format v2 in “{}”. The old file was kept.", shown(&folder)))
+            } else {
+                o.unpacked_from.as_ref().map(|_| format!("Unpacked into “{}”", shown(&folder)))
+            };
+            Some((o.project, note))
+        }
         Err(e) => {
             rfd::MessageDialog::new().set_title("Splice").set_description(format!("Could not open project:\n{e}")).show();
             None
@@ -214,9 +246,10 @@ pub fn load_project(path: &std::path::Path) -> Option<Project> {
     }
 }
 
-/// The project file given on the command line (file association / "Open with").
+/// The project given on the command line (file association / "Open with"):
+/// a file or a project folder.
 pub fn cli_project() -> Option<PathBuf> {
-    std::env::args_os().nth(1).map(PathBuf::from).filter(|p| p.is_file())
+    std::env::args_os().nth(1).map(PathBuf::from).filter(|p| p.exists())
 }
 
 /// Sample media for the "Splice Demo" project (development and screenshots

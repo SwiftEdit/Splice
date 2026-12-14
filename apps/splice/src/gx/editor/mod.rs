@@ -109,7 +109,10 @@ pub fn open(cx: &mut gpui::App, project: Project, demo: Option<PathBuf>) {
         }
     }
     cx.open_window(opts, |window, cx| {
-        let editor = Editor::new(project, &cx.global::<Shell>().settings, demo);
+        let mut editor = Editor::new(project, &cx.global::<Shell>().settings, demo);
+        if let Some(note) = cx.global_mut::<Shell>().pending_toast.take() {
+            editor.toast(note);
+        }
         let view = cx.new(|cx| {
             let focus = cx.focus_handle();
             window.focus(&focus, cx);

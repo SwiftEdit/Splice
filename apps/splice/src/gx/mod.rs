@@ -24,6 +24,8 @@ pub struct Shell {
     pub boot: BootReport,
     /// Open windows, for the screenshot autopilot.
     pub handles: autopilot::Handles,
+    /// Shown by the next editor window that opens ("Upgraded to …").
+    pub pending_toast: Option<String>,
 }
 
 impl Global for Shell {}
@@ -31,7 +33,7 @@ impl Global for Shell {}
 pub fn run(settings: AppSettings) {
     application().with_quit_mode(gpui::QuitMode::Explicit).run(move |cx: &mut App| {
         splice_ui::gp::setup(cx);
-        cx.set_global(Shell { settings, boot: BootReport::default(), handles: Default::default() });
+        cx.set_global(Shell { settings, boot: BootReport::default(), handles: Default::default(), pending_toast: None });
         // Quit once the last window is gone.
         // Quit once the last window is gone. Stage switches close one window
         // while the next is still opening (`open_window` is a task), so look
@@ -105,8 +107,9 @@ pub fn open_editor(cx: &mut App, project: Project, demo: Option<PathBuf>) {
 
 /// Opens a project file, or tells why it could not be read.
 pub fn open_path(cx: &mut App, path: PathBuf) -> bool {
-    match crate::app::load_project(&path) {
-        Some(p) => {
+    match crate::app::load_project(&path, &mut cx.global_mut::<Shell>().settings) {
+        Some((p, note)) => {
+            cx.global_mut::<Shell>().pending_toast = note;
             open_editor(cx, p, None);
             true
         }

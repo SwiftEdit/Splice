@@ -8,3 +8,4 @@ description = "Splice timeline data model: tracks, clips, edits, surround layout
 serde.workspace = true
 serde_json.workspace = true
 ron.workspace = true
+zip.workspace = true

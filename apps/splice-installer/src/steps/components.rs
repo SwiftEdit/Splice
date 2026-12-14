@@ -16,7 +16,7 @@ pub fn show(app: &mut Installer, ui: &mut egui::Ui) {
     ui.add_space(4.0);
     ui.checkbox(&mut c.desktop_shortcut, "Create a desktop shortcut");
     ui.checkbox(&mut c.menu_entry, if cfg!(windows) { "Add to the Start menu" } else { "Add to the application menu" });
-    ui.checkbox(&mut c.associate, "Open .splice project files with Splice");
+    ui.checkbox(&mut c.associate, "Open Splice project files with Splice");
 }
 
 fn row(ui: &mut egui::Ui, on: &mut bool, enabled: bool, icon: &str, name: &str, desc: &str, size: String) {

@@ -46,13 +46,15 @@ pub fn integrate(_dir: &Path, exe: &Path, desktop: bool, menu: bool, assoc: bool
         let cmd = format!("\"{}\" \"%1\"", exe.display());
         let icon = format!("{},0", exe.display());
         let ok = reg(&["add", r"HKCU\Software\Classes\.splice", "/ve", "/d", "Splice.Project", "/f"])
+            && reg(&["add", r"HKCU\Software\Classes\.spliceproj2", "/ve", "/d", "Splice.Project", "/f"])
             && reg(&["add", r"HKCU\Software\Classes\Splice.Project", "/ve", "/d", "Splice Project", "/f"])
             && reg(&["add", r"HKCU\Software\Classes\Splice.Project\DefaultIcon", "/ve", "/d", &icon, "/f"])
             && reg(&["add", r"HKCU\Software\Classes\Splice.Project\shell\open\command", "/ve", "/d", &cmd, "/f"]);
         if ok {
             extras.push(r"reg:HKCU\Software\Classes\.splice".into());
+            extras.push(r"reg:HKCU\Software\Classes\.spliceproj2".into());
             extras.push(r"reg:HKCU\Software\Classes\Splice.Project".into());
-            log("Associated .splice project files".into());
+            log("Associated .splice and .spliceproj2 project files".into());
         }
     }
 }

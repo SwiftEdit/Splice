@@ -5,6 +5,7 @@
 //! snapshots, so an edit never has to pause or lock the player.
 
 pub mod config_file;
+pub mod format;
 pub mod anim;
 pub mod clip;
 pub mod ease;

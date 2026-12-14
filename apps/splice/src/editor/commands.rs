@@ -167,33 +167,28 @@ impl Editor {
     }
 
     pub fn save(&mut self, save_as: bool) {
-        let path = match (&self.project.path, save_as) {
+        // A project is a folder (Splice Project Format v2); the dialog asks
+        // for its name and place.
+        let folder = match (&self.project.path, save_as) {
             (Some(p), false) => Some(p.clone()),
             _ => {
                 let dir = crate::settings::documents_dir();
                 let _ = std::fs::create_dir_all(&dir);
-                rfd::FileDialog::new()
-                    .set_directory(dir)
-                    .set_file_name(format!("{}.{}", self.project.name, splice_core::project::PROJECT_EXTENSION))
-                    .add_filter("Splice Project", &[splice_core::project::PROJECT_EXTENSION])
-                    .save_file()
+                rfd::FileDialog::new().set_title("Save Project Folder").set_directory(dir).set_file_name(&self.project.name).save_file().map(|p| p.with_extension(""))
             }
         };
-        if let Some(path) = path {
-            self.write_project(path);
+        if let Some(folder) = folder {
+            self.write_project(folder);
         }
     }
 
-    pub fn write_project(&mut self, path: std::path::PathBuf) {
-        if let Some(dir) = path.parent() {
-            let _ = std::fs::create_dir_all(dir);
-        }
-        match self.project.save(&path) {
+    /// Writes the project folder `folder` and makes it the project's place.
+    pub fn write_project(&mut self, folder: std::path::PathBuf) {
+        match self.project.save(&folder) {
             Ok(()) => {
-                self.project.path = Some(path.clone());
                 self.dirty = false;
-                self.toast(format!("Saved {}", path.display()));
-                self.request = Some(EditorRequest::Saved(self.project.name.clone(), path));
+                self.toast(format!("Saved {}", folder.display()));
+                self.request = Some(EditorRequest::Saved(self.project.name.clone(), folder));
             }
             Err(e) => self.toast(format!("Save failed: {e}")),
         }

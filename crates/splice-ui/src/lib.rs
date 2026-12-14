@@ -5,6 +5,7 @@ pub mod fonts;
 pub mod gp;
 pub mod icons;
 pub mod theme;
+pub mod tunnel;
 pub mod widgets;
 pub mod window;
 

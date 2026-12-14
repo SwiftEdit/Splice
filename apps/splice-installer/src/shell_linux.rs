@@ -33,7 +33,7 @@ pub fn integrate(dir: &Path, exe: &Path, desktop: bool, menu: bool, assoc: bool,
     if assoc {
         let xml = r#"<?xml version="1.0"?>
 <mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
-  <mime-type type="application/x-splice-project"><comment>Splice project</comment><glob pattern="*.splice"/></mime-type>
+  <mime-type type="application/x-splice-project"><comment>Splice project</comment><glob pattern="*.splice"/><glob pattern="*.spliceproj2"/></mime-type>
 </mime-info>
 "#;
         let path = data.join("mime").join("packages").join("splice.xml");
@@ -41,7 +41,7 @@ pub fn integrate(dir: &Path, exe: &Path, desktop: bool, menu: bool, assoc: bool,
         if std::fs::write(&path, xml).is_ok() {
             let _ = std::process::Command::new("update-mime-database").arg(data.join("mime")).status();
             extras.push(format!("file:{}", path.display()));
-            log("Associated .splice project files".into());
+            log("Associated .splice and .spliceproj2 project files".into());
         }
     }
 }

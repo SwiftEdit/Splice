@@ -37,7 +37,7 @@ pub fn save<T: Serialize>(dir: &Path, stem: &str, value: &T) -> std::io::Result<
 
 /// Pretty RON, as written to disk.
 pub fn to_string<T: Serialize>(value: &T) -> std::io::Result<String> {
-    let pretty = ron::ser::PrettyConfig::new().indentor("  ".to_string()).struct_names(false);
+    let pretty = ron::ser::PrettyConfig::new().indentor("  ".to_string()).new_line("\n".to_string()).struct_names(false);
     ron::ser::to_string_pretty(value, pretty).map_err(std::io::Error::other)
 }
 

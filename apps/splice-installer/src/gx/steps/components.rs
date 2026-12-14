@@ -18,7 +18,7 @@ pub fn show(v: &mut InstallerView, s: Stack, cx: &mut Context<InstallerView>) ->
     let menu = if cfg!(windows) { "Add to the Start menu" } else { "Add to the application menu" };
     let desktop = toggle(checkbox("desktop", c.desktop_shortcut, "Create a desktop shortcut"), cx, |c| &mut c.desktop_shortcut);
     let menu = toggle(checkbox("menu", c.menu_entry, menu), cx, |c| &mut c.menu_entry);
-    let associate = toggle(checkbox("associate", c.associate, "Open .splice project files with Splice"), cx, |c| &mut c.associate);
+    let associate = toggle(checkbox("associate", c.associate, "Open Splice project files with Splice"), cx, |c| &mut c.associate);
     title(s, "Components", "The editor is always installed. FFmpeg is optional.")
         .add(row("editor", true, false, icons::MOVIE, "Splice editor", "The application itself (required)", mb(editor)))
         .add(ffmpeg_row)
