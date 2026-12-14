@@ -4,6 +4,7 @@
 //! serialisable. The playback engine works on immutable `Arc<Timeline>`
 //! snapshots, so an edit never has to pause or lock the player.
 
+pub mod config_file;
 pub mod anim;
 pub mod clip;
 pub mod ease;

@@ -1,5 +1,6 @@
 //! Uninstaller: the setup copies itself into the install folder; started
-//! with `--uninstall` it removes everything listed in `uninstall.json`.
+//! with `--uninstall` it removes everything listed in `uninstall.ron`
+//! (`uninstall.json` in installs made by older setups).
 
 use serde::{Deserialize, Serialize};
 use std::path::Path;
@@ -17,7 +18,7 @@ pub struct Manifest {
 
 impl Manifest {
     pub fn load(dir: &Path) -> Option<Manifest> {
-        serde_json::from_str(&std::fs::read_to_string(dir.join("uninstall.json")).ok()?).ok()
+        splice_core::config_file::load(dir, "uninstall")
     }
 }
 
@@ -51,19 +52,20 @@ pub fn write(dir: &Path, _installed: &[String]) -> std::io::Result<Vec<String>> 
 pub fn save_manifest(dir: &Path, files: &[String], extras: &[String]) -> std::io::Result<()> {
     let mut files = files.to_vec();
     files.push(UNINSTALLER.into());
-    files.push("uninstall.json".into());
+    // The JSON names are listed too: an update over an older install leaves
+    // its migrated manifest behind.
+    files.extend(["uninstall.ron", "uninstall.json", "uninstall.json.bak"].map(String::from));
     let m = Manifest { files, extras: extras.to_vec(), version: splice_ui::brand::version_label() };
-    std::fs::write(dir.join("uninstall.json"), serde_json::to_vec_pretty(&m)?)
+    splice_core::config_file::save(dir, "uninstall", &m)
 }
 
 /// `--uninstall`: confirm, then remove files, shortcuts and registry keys.
 pub fn run() {
     let Some(dir) = std::env::current_exe().ok().and_then(|e| e.parent().map(Path::to_path_buf)) else { return };
-    let Ok(text) = std::fs::read_to_string(dir.join("uninstall.json")) else {
+    let Some(m) = Manifest::load(&dir) else {
         rfd::MessageDialog::new().set_title("Splice").set_description("No Splice installation found here.").show();
         return;
     };
-    let Ok(m) = serde_json::from_str::<Manifest>(&text) else { return };
     let ok = rfd::MessageDialog::new()
         .set_title("Uninstall Splice")
         .set_description("Remove Splice and all of its components from this computer?\nYour projects and media are not touched.")

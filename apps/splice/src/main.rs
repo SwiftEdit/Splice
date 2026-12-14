@@ -7,13 +7,16 @@ mod gx;
 mod layouts;
 mod new_project;
 mod prefs;
+mod rollout;
 mod settings;
 mod splash;
 mod welcome;
 
 fn main() -> eframe::Result {
     env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("warn")).init();
-    let settings = settings::AppSettings::load();
+    let mut settings = settings::AppSettings::load();
+    // Created on first start, so rollout buckets are fixed from then on.
+    let _ = rollout::id(&mut settings);
     if prefs::Graphics::from_env().unwrap_or(settings.prefs.graphics) == prefs::Graphics::Gpui {
         gx::run(settings);
         return Ok(());

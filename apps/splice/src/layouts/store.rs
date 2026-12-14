@@ -1,4 +1,4 @@
-//! User speaker-layout presets, stored in `speaker-layouts.json`.
+//! User speaker-layout presets, stored in `speaker-layouts.ron`.
 
 use crate::settings::config_dir;
 use serde::{Deserialize, Serialize};
@@ -16,19 +16,13 @@ static STORE: Mutex<Option<Vec<UserLayout>>> = Mutex::new(None);
 fn with<T>(f: impl FnOnce(&mut Vec<UserLayout>) -> T) -> T {
     let mut guard = STORE.lock().unwrap_or_else(|e| e.into_inner());
     let list = guard.get_or_insert_with(|| {
-        std::fs::read_to_string(config_dir().join("speaker-layouts.json"))
-            .ok()
-            .and_then(|t| serde_json::from_str(&t).ok())
-            .unwrap_or_default()
+        splice_core::config_file::load(&config_dir(), "speaker-layouts").unwrap_or_default()
     });
     f(list)
 }
 
 fn persist(list: &[UserLayout]) {
-    let _ = std::fs::create_dir_all(config_dir());
-    if let Ok(json) = serde_json::to_string_pretty(list) {
-        let _ = std::fs::write(config_dir().join("speaker-layouts.json"), json);
-    }
+    let _ = splice_core::config_file::save(&config_dir(), "speaker-layouts", &list);
 }
 
 pub fn user_layouts() -> Vec<UserLayout> {

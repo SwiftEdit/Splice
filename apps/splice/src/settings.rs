@@ -16,6 +16,10 @@ pub struct AppSettings {
     pub recent: Vec<RecentProject>,
     #[serde(default)]
     pub prefs: crate::prefs::Prefs,
+    /// Random installation ID for staged rollouts; never leaves this
+    /// computer (see `crate::rollout`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rollout_id: Option<uuid::Uuid>,
 }
 
 pub fn config_dir() -> PathBuf {
@@ -28,19 +32,13 @@ pub fn documents_dir() -> PathBuf {
 }
 
 impl AppSettings {
+    /// `settings.ron` (an old `settings.json` is migrated).
     pub fn load() -> Self {
-        std::fs::read_to_string(config_dir().join("settings.json"))
-            .ok()
-            .and_then(|t| serde_json::from_str(&t).ok())
-            .unwrap_or_default()
+        splice_core::config_file::load(&config_dir(), "settings").unwrap_or_default()
     }
 
     pub fn save(&self) {
-        let dir = config_dir();
-        let _ = std::fs::create_dir_all(&dir);
-        if let Ok(json) = serde_json::to_string_pretty(self) {
-            let _ = std::fs::write(dir.join("settings.json"), json);
-        }
+        let _ = splice_core::config_file::save(&config_dir(), "settings", self);
     }
 
     pub fn touch_recent(&mut self, name: &str, path: PathBuf) {

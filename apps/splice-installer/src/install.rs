@@ -77,7 +77,7 @@ fn run(p: &Payload, wanted: &[crate::payload::Entry], dir: &Path, flags: (bool, 
     }
     log(st, format!("Copied {} files", installed.len()));
     // Update: remove files of the old version that the new one no longer has.
-    let own = [crate::uninstall::UNINSTALLER, "uninstall.json"];
+    let own = [crate::uninstall::UNINSTALLER, "uninstall.ron", "uninstall.json", "uninstall.json.bak"];
     let stale: Vec<_> = old_files.iter().filter(|f| !installed.contains(f) && !own.contains(&f.as_str()) && !f.contains("..")).collect();
     for f in &stale {
         let _ = std::fs::remove_file(dir.join(f));
