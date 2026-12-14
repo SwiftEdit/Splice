@@ -474,3 +474,21 @@ pub fn interactive_canvas(
         },
     )
 }
+
+impl crate::gx::settings::SettingsHost for EditorView {
+    fn prefs(&self) -> &crate::prefs::Prefs {
+        &self.e.prefs
+    }
+    fn prefs_mut(&mut self) -> &mut crate::prefs::Prefs {
+        &mut self.e.prefs
+    }
+    fn settings_page(&mut self) -> &mut usize {
+        &mut self.e.settings_page
+    }
+    fn close_settings(&mut self) {
+        self.e.settings_open = false;
+    }
+    fn engine(&self) -> Option<&splice_engine::Engine> {
+        Some(&self.e.engine)
+    }
+}

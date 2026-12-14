@@ -4,7 +4,6 @@
 pub(crate) mod formats;
 mod view;
 
-pub use formats::ratio_label;
 use crate::layouts::LayoutDesigner;
 use splice_core::{ChannelLayout, FrameRate};
 

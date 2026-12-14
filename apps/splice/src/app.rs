@@ -92,7 +92,16 @@ impl eframe::App for SpliceApp {
                 }
             }
             Stage::Welcome(w) => {
-                if let Some(action) = w.ui(ui, &self.settings) {
+                let before = self.settings.prefs.clone();
+                let action = w.ui(ui, &mut self.settings);
+                if self.settings.prefs != before {
+                    self.prefs_dirty = true;
+                }
+                if self.prefs_dirty && !ctx.input(|i| i.pointer.any_down()) {
+                    self.settings.save();
+                    self.prefs_dirty = false;
+                }
+                if let Some(action) = action {
                     let c = ctx.clone();
                     next = Some(Box::new(move |app| app.handle_welcome(&c, action)));
                 }

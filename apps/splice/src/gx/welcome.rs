@@ -1,9 +1,9 @@
 //! Project manager shown after the splash ("start window"), GPUI version of
-//! `crate::welcome`: project cards, info panel, New Project dialog.
+//! `crate::welcome`: project cards, Settings, New Project dialog.
 
 use super::new_project::NewProjectView;
 use super::Shell;
-use crate::welcome::{clone_action, demo_facts, project_facts, Card, Welcome, WelcomeAction, SIZE};
+use crate::welcome::{clone_action, Card, Welcome, WelcomeAction, SIZE};
 use gpui::{canvas, div, prelude::*, px, App, Context, Entity, HitboxBehavior, MouseButton, Window};
 use splice_ui::gp::paint::{self, Painter};
 use splice_ui::gp::widgets::{button, label, FontExt};
@@ -16,6 +16,11 @@ const CARD: (f32, f32) = (200.0, 172.0);
 pub struct WelcomeView {
     welcome: Welcome,
     new_project: Entity<NewProjectView>,
+    /// Settings window (edits a copy of the saved preferences).
+    settings_open: bool,
+    settings_page: usize,
+    prefs: crate::prefs::Prefs,
+    prefs_save: Option<gpui::Task<()>>,
 }
 
 pub fn open(cx: &mut App) {
@@ -26,7 +31,8 @@ pub fn open(cx: &mut App) {
         let handle = window.window_handle();
         let view = cx.new(|cx| {
             cx.observe(&new_project, |_, _, cx| cx.notify()).detach();
-            WelcomeView { welcome: Welcome::new(crate::app::demo_dir(), info), new_project }
+            let prefs = cx.global::<Shell>().settings.prefs.clone();
+            WelcomeView { welcome: Welcome::new(crate::app::demo_dir(), info), new_project, settings_open: false, settings_page: 0, prefs, prefs_save: None }
         });
         cx.global_mut::<Shell>().handles.welcome = Some((handle, view.downgrade()));
         view
@@ -73,6 +79,18 @@ impl WelcomeView {
         }
     }
 
+    /// Saves changed preferences shortly after the last change.
+    fn sync_prefs(&mut self, cx: &mut Context<Self>) {
+        if self.prefs == cx.global::<Shell>().settings.prefs {
+            return;
+        }
+        cx.global_mut::<Shell>().settings.prefs = self.prefs.clone();
+        self.prefs_save = Some(cx.spawn(async move |_, cx| {
+            cx.background_executor().timer(std::time::Duration::from_millis(600)).await;
+            let _ = cx.update(|cx| cx.global::<Shell>().settings.save());
+        }));
+    }
+
     fn open_new_project(&mut self, cx: &mut Context<Self>) {
         self.new_project.update(cx, |d, cx| {
             d.dialog.open = true;
@@ -86,10 +104,11 @@ impl Render for WelcomeView {
         if let Some(spec) = self.new_project.update(cx, |d, _| d.result.take()) {
             self.act(WelcomeAction::New(spec), window, cx);
         }
+        self.sync_prefs(cx);
         let cards = self.welcome.cards(&cx.global::<Shell>().settings);
         let boot_info = self.welcome.boot_info.clone();
-        let full_w = SIZE[0];
-        let main_w = full_w - 250.0 - 330.0;
+        let main_w = SIZE[0] - 250.0;
+        let settings = self.settings_open.then(|| crate::gx::settings::show(self, cx));
         div()
             .size_full()
             .relative()
@@ -105,21 +124,39 @@ impl Render for WelcomeView {
                     .left_0()
                     .size_full()
                     .flex()
-                    .child(sidebar(boot_info))
-                    .child(self.projects(&cards, main_w, cx))
-                    .child(self.info_panel(&cards, cx)),
+                    .child(sidebar(boot_info, cx))
+                    .child(self.projects(&cards, main_w, cx)),
             )
             .child(div().absolute().top_0().right_0().child(chrome::buttons(window, 32.0, false)))
             .child(self.new_project.clone())
+            .children(settings)
     }
 }
 
-fn sidebar(boot_info: Vec<(String, String)>) -> impl IntoElement {
-    paint::paint_canvas(move |p, rect| {
+fn sidebar(boot_info: Vec<(String, String)>, cx: &mut Context<WelcomeView>) -> impl IntoElement {
+    let settings = div()
+        .id("nav-settings")
+        .absolute()
+        .left(px(14.0))
+        .top(px(140.0))
+        .w(px(250.0 - 28.0))
+        .h(px(30.0))
+        .rounded(px(6.0))
+        .cursor_pointer()
+        .hover(|s| s.bg(theme::alpha(theme::BG_HOVER, 0.5)))
+        .flex()
+        .items_center()
+        .child(div().w(px(40.0)).pl(px(14.0)).flex_none().child(label(icons::SETTINGS, &fonts::regular(16.0), theme::TEXT_DIM)))
+        .child(label("Settings", &fonts::regular(13.0), theme::TEXT_DIM))
+        .on_click(cx.listener(|this, _, _, cx| {
+            this.settings_open = true;
+            cx.notify();
+        }));
+    let canvas = paint::paint_canvas(move |p, rect| {
         p.rect_filled(rect, 0.0, theme::BG);
         p.line_segment([rect.right_top(), rect.right_bottom()], 1.0, theme::LINE);
         let lr = Rect::from_min_size(rect.min + vec2(24.0, 28.0), Vec2::splat(44.0));
-        p.image(&brand::logo(), lr, 0.0);
+        brand::paint_logo(p, lr);
         brand::paint_wordmark(p, Pos2::new(lr.right() + 12.0, lr.center().y + 4.0), 25.0);
         let r = Rect::from_min_size(rect.min + vec2(14.0, 104.0), Vec2::new(rect.width() - 28.0, 30.0));
         p.rect_filled(r, 6.0, theme::BG_WIDGET);
@@ -135,9 +172,8 @@ fn sidebar(boot_info: Vec<(String, String)>) -> impl IntoElement {
             y += 18.0;
         }
     })
-    .w(px(250.0))
-    .h_full()
-    .flex_none()
+    .size_full();
+    div().relative().w(px(250.0)).h_full().flex_none().child(canvas).child(settings)
 }
 
 impl WelcomeView {
@@ -154,15 +190,8 @@ impl WelcomeView {
         let mut grid = div().flex().flex_wrap().gap(px(16.0)).w(px(cols as f32 * (CARD.0 + 16.0)));
         grid = grid.child(new_card().on_click(cx.listener(|this, _, _, cx| this.open_new_project(cx))));
         for (i, c) in cards.iter().enumerate() {
-            let selected = self.welcome.selected == i;
             let action = clone_action(&c.action);
-            grid = grid.child(project_card(i, c.name.clone(), c.sub.clone(), selected).on_click(cx.listener(move |this, ev: &gpui::ClickEvent, window, cx| {
-                this.welcome.selected = i;
-                cx.notify();
-                if ev.click_count() >= 2 {
-                    this.act(clone_action(&action), window, cx);
-                }
-            })));
+            grid = grid.child(project_card(i, c.name.clone(), c.sub.clone()).on_click(cx.listener(move |this, _, window, cx| this.act(clone_action(&action), window, cx))));
         }
         div()
             .w(px(width))
@@ -181,60 +210,11 @@ impl WelcomeView {
                     .child(div().flex_1())
                     .child(div().flex().gap(px(6.0)).child(open_btn).child(new_btn)),
             )
-            .child(label("Click a project for details, double-click to open.", &fonts::body(), theme::TEXT_DIM))
+            .child(label("Click a project to open it.", &fonts::body(), theme::TEXT_DIM))
             .child(div().h(px(13.0)))
             .child(grid)
     }
 
-    /// Text-only facts about the selected project.
-    fn info_panel(&mut self, cards: &[Card], cx: &mut Context<Self>) -> impl IntoElement {
-        let mut col = div().flex().flex_col().gap(px(5.0)).child(label("PROJECT INFO", &fonts::semibold(10.5), theme::TEXT_FAINT)).child(div().h(px(1.0)));
-        match cards.get(self.welcome.selected) {
-            None => col = col.child(label("No projects yet. Create one with “New Project”.", &fonts::body(), theme::TEXT_DIM)),
-            Some(card) => {
-                let rows = match &card.path {
-                    Some(p) => self.welcome.info.entry(p.clone()).or_insert_with(|| project_facts(p)).clone(),
-                    None => demo_facts(self.welcome.demo_dir.as_deref()),
-                };
-                let mut grid = div().flex().flex_col().gap(px(9.0));
-                for (k, v) in rows {
-                    grid = grid.child(
-                        div()
-                            .flex()
-                            .gap(px(16.0))
-                            .child(label(k, &fonts::body(), theme::TEXT_DIM).w(px(62.0)).flex_none())
-                            .child(label(v, &fonts::body(), theme::TEXT).overflow_hidden().text_ellipsis().min_w_0()),
-                    );
-                }
-                let action = clone_action(&card.action);
-                let open = button("open-project", format!("{}  Open Project", icons::FOLDER_OPEN))
-                    .w_full()
-                    .h(px(36.0))
-                    .bg(theme::ACCENT)
-                    .text_color(gpui::black())
-                    .font_id(&fonts::semibold(13.0))
-                    .justify_start()
-                    .px(px(8.0))
-                    .on_click(cx.listener(move |this, _, window, cx| this.act(clone_action(&action), window, cx)));
-                col = col
-                    .child(label(card.name.clone(), &fonts::semibold(19.0), theme::TEXT))
-                    .child(div().h(px(7.0)))
-                    .child(grid)
-                    .child(div().h(px(17.0)))
-                    .child(open);
-            }
-        }
-        div()
-            .w(px(330.0))
-            .h_full()
-            .flex_none()
-            .bg(theme::BG_PANEL)
-            .border_l_1()
-            .border_color(theme::LINE)
-            .pt(px(TITLE_H + 8.0))
-            .px(px(26.0))
-            .child(col)
-    }
 }
 
 fn new_card() -> gpui::Stateful<gpui::Div> {
@@ -255,7 +235,7 @@ fn new_card() -> gpui::Stateful<gpui::Div> {
     )
 }
 
-fn project_card(seed: usize, name: String, sub: String, selected: bool) -> gpui::Stateful<gpui::Div> {
+fn project_card(seed: usize, name: String, sub: String) -> gpui::Stateful<gpui::Div> {
     div().id(("card", seed)).w(px(CARD.0)).h(px(CARD.1)).on_mouse_down(MouseButton::Left, |_, _, _| {}).child(
         canvas(
             |b, window, _| window.insert_hitbox(b, HitboxBehavior::Normal),
@@ -277,8 +257,8 @@ fn project_card(seed: usize, name: String, sub: String, selected: bool) -> gpui:
                         x += w + 3.0;
                     }
                 }
-                if hover || selected {
-                    p.rect_stroke(rect, 8.0, if selected { 1.5 } else { 1.0 }, theme::ACCENT);
+                if hover {
+                    p.rect_stroke(rect, 8.0, 1.0, theme::ACCENT);
                 }
                 p.text(Pos2::new(rect.left() + 12.0, thumb.bottom() + 18.0), Align2::LEFT_CENTER, name, &fonts::semibold(13.0), theme::TEXT);
                 p.text(Pos2::new(rect.left() + 12.0, thumb.bottom() + 38.0), Align2::LEFT_CENTER, sub, &fonts::regular(11.0), theme::TEXT_DIM);
@@ -286,4 +266,22 @@ fn project_card(seed: usize, name: String, sub: String, selected: bool) -> gpui:
         )
         .size_full(),
     )
+}
+
+impl crate::gx::settings::SettingsHost for WelcomeView {
+    fn prefs(&self) -> &crate::prefs::Prefs {
+        &self.prefs
+    }
+    fn prefs_mut(&mut self) -> &mut crate::prefs::Prefs {
+        &mut self.prefs
+    }
+    fn settings_page(&mut self) -> &mut usize {
+        &mut self.settings_page
+    }
+    fn close_settings(&mut self) {
+        self.settings_open = false;
+    }
+    fn engine(&self) -> Option<&splice_engine::Engine> {
+        None
+    }
 }

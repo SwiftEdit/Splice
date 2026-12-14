@@ -27,7 +27,7 @@ pub fn show(v: &mut EditorView, window: &mut Window, cx: &mut Context<EditorView
         .items_center()
         .gap(px(6.0))
         .pl(px(10.0))
-        .child(img(brand::logo()).size(px(18.0)))
+        .child(img(brand::logo(window, 18.0)).size(px(18.0)))
         .child(div().w(px(-2.0)))
         .child(menu_button("menu-file", menu_label("File"), 260.0, file_menu(&view)))
         .child(menu_button("menu-edit", menu_label("Edit"), 240.0, edit_menu(&view)))

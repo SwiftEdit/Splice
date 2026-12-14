@@ -47,12 +47,3 @@ pub const RATES: [(&str, u32, u32); 10] = [
     ("120", 120, 1),
 ];
 
-/// Reduced aspect ratio of a size, e.g. `16:9` (or `2.37:1`).
-pub fn ratio_label(w: u32, h: u32) -> String {
-    fn gcd(a: u32, b: u32) -> u32 {
-        if b == 0 { a } else { gcd(b, a % b) }
-    }
-    let g = gcd(w, h).max(1);
-    let (a, b) = (w / g, h / g);
-    if a > 40 || b > 40 { format!("{:.2}:1", w as f32 / h.max(1) as f32) } else { format!("{a}:{b}") }
-}

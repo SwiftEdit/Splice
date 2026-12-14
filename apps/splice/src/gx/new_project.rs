@@ -92,7 +92,13 @@ impl Render for NewProjectView {
                     ),
             );
         let designer = super::designer::render(&mut self.dialog.designer, window, cx);
+        // Covers the window, so the modal (which fills its parent) centres
+        // in the window instead of on its top edge.
         div()
+            .absolute()
+            .top_0()
+            .left_0()
+            .size_full()
             .child(modal("new-project", body, {
                 let this = cx.entity().downgrade();
                 move |_, cx| {

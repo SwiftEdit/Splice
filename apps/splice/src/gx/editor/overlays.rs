@@ -2,10 +2,6 @@
 //! Speaker Layout designer (GPUI versions of `crate::editor::prefs`,
 //! `crate::editor::package`, `crate::layouts::designer`).
 
-#[path = "settings.rs"]
-mod settings;
-#[path = "settings_pages.rs"]
-mod settings_pages;
 
 use super::EditorView;
 use gpui::{div, prelude::*, px, relative, AnyElement, Context, Window};
@@ -27,7 +23,9 @@ pub fn show(v: &mut EditorView, window: &mut Window, cx: &mut Context<EditorView
     out.extend(crate::gx::designer::render(&mut v.e.designer, window, cx));
     out.extend(package(v, cx));
     out.extend(export_dialog(v, cx));
-    out.extend(settings::show(v, window, cx));
+    if v.e.settings_open {
+        out.push(crate::gx::settings::show(v, cx));
+    }
     out
 }
 

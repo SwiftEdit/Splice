@@ -8,6 +8,8 @@ pub(crate) mod autopilot;
 mod designer;
 pub(crate) mod editor;
 pub(crate) mod new_project;
+pub(crate) mod settings;
+mod settings_pages;
 mod splash;
 pub(crate) mod welcome;
 

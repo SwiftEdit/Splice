@@ -1,9 +1,9 @@
 //! Settings window (GPUI version of `crate::editor::prefs`): categories in
-//! a sidebar on the left, the selected page on the right. Values edit
-//! `Editor::prefs`; `EditorView::sync_prefs` applies and saves them.
+//! a sidebar on the left, the selected page on the right. Opened from the
+//! editor and from the start window; both host it (`SettingsHost`) and
+//! apply and save the preferences it edits.
 
 use super::settings_pages;
-use super::EditorView;
 use crate::editor::prefs::{keys, pages, CATEGORIES};
 use crate::prefs::Prefs;
 use gpui::{div, prelude::*, px, AnyElement, App, Context, Entity, Window};
@@ -15,18 +15,25 @@ const SIZE: (f32, f32) = (820.0, 560.0);
 const SIDEBAR_W: f32 = 190.0;
 const LABEL_W: f32 = 230.0;
 
-/// The Settings window while it is open.
-pub fn show(v: &mut EditorView, _window: &mut Window, cx: &mut Context<EditorView>) -> Option<AnyElement> {
-    if !v.e.settings_open {
-        return None;
-    }
+/// A view that shows the Settings window.
+pub trait SettingsHost: 'static {
+    fn prefs(&self) -> &Prefs;
+    fn prefs_mut(&mut self) -> &mut Prefs;
+    fn settings_page(&mut self) -> &mut usize;
+    fn close_settings(&mut self);
+    /// The playback engine while a project is open (memory and audio info).
+    fn engine(&self) -> Option<&splice_engine::Engine>;
+}
+
+/// The Settings window (the host shows it while it is open).
+pub fn show<H: SettingsHost>(v: &mut H, cx: &mut Context<H>) -> AnyElement {
     let view = cx.entity();
-    let page = v.e.settings_page.min(CATEGORIES.len() - 1);
+    let page = (*v.settings_page()).min(CATEGORIES.len() - 1);
     let close = {
         let view = view.clone();
         move |_: &mut Window, cx: &mut App| {
             view.update(cx, |this, cx| {
-                this.e.settings_open = false;
+                this.close_settings();
                 cx.notify();
             })
         }
@@ -35,7 +42,7 @@ pub fn show(v: &mut EditorView, _window: &mut Window, cx: &mut Context<EditorVie
         let view = view.clone();
         move |_: &gpui::ClickEvent, _: &mut Window, cx: &mut App| {
             view.update(cx, |this, cx| {
-                pages::reset(&mut this.e.prefs, page);
+                pages::reset(this.prefs_mut(), page);
                 cx.notify();
             })
         }
@@ -71,10 +78,10 @@ pub fn show(v: &mut EditorView, _window: &mut Window, cx: &mut Context<EditorVie
         .text_color(theme::TEXT)
         .child(sidebar(page, &view))
         .child(body);
-    Some(modal("settings-modal", window_box, close))
+    modal("settings-modal", window_box, close)
 }
 
-fn sidebar(page: usize, view: &Entity<EditorView>) -> impl IntoElement {
+fn sidebar<H: SettingsHost>(page: usize, view: &Entity<H>) -> impl IntoElement {
     let title = fonts::semibold(15.0);
     let mut side = div()
         .w(px(SIDEBAR_W))
@@ -102,7 +109,7 @@ fn sidebar(page: usize, view: &Entity<EditorView>) -> impl IntoElement {
             .when(!active, |d| d.hover(|s| s.bg(theme::alpha(theme::BG_HOVER, 0.5))))
             .on_click(move |_, _, cx| {
                 view.update(cx, |this, cx| {
-                    this.e.settings_page = i;
+                    *this.settings_page() = i;
                     cx.notify();
                 })
             })
@@ -157,11 +164,11 @@ pub fn row(col: gpui::Div, text: &str, hint: &str, control: impl IntoElement) ->
 }
 
 /// Handler that changes the preferences and redraws.
-pub fn set_prefs(view: &Entity<EditorView>, f: impl Fn(&mut Prefs) + 'static) -> impl Fn(&mut Window, &mut App) + 'static {
+pub fn set_prefs<H: SettingsHost>(view: &Entity<H>, f: impl Fn(&mut Prefs) + 'static) -> impl Fn(&mut Window, &mut App) + 'static {
     let view = view.clone();
     move |_, cx| {
         view.update(cx, |this, cx| {
-            f(&mut this.e.prefs);
+            f(this.prefs_mut());
             cx.notify();
         })
     }

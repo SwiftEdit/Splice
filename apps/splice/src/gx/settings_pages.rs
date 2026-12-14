@@ -1,16 +1,18 @@
 //! The settings pages (GPUI version of `crate::editor::prefs::pages`).
 
-use super::settings::{column, group, row, set_prefs};
-use super::EditorView;
+use super::settings::{column, group, row, set_prefs, SettingsHost};
 use crate::prefs::{Graphics, Prefs};
 use gpui::{div, prelude::*, px, Entity, SharedString};
 use splice_ui::gp::controls::{combo, drag_value, slider, MenuItem};
 use splice_ui::gp::widgets::{checkbox, label, label_fit};
 use splice_ui::gp::{fonts, theme};
 
+/// Shown for live values while no project is open.
+const NO_PROJECT: &str = "Shown while a project is open";
+
 /// Page `page` (0..=5; the Keyboard page is drawn by `settings`).
-pub fn show(v: &EditorView, view: &Entity<EditorView>, page: usize) -> gpui::Div {
-    let p = &v.e.prefs;
+pub fn show<H: SettingsHost>(v: &H, view: &Entity<H>, page: usize) -> gpui::Div {
+    let p = v.prefs();
     let col = column();
     match page {
         0 => {
@@ -65,13 +67,19 @@ pub fn show(v: &EditorView, view: &Entity<EditorView>, page: usize) -> gpui::Div
     }
 }
 
-fn playback(v: &EditorView, view: &Entity<EditorView>, col: gpui::Div) -> gpui::Div {
-    let p = &v.e.prefs;
+fn playback<H: SettingsHost>(v: &H, view: &Entity<H>, col: gpui::Div) -> gpui::Div {
+    let p = v.prefs();
     let col = group(col, "MEMORY");
     let col = row(col, "RAM for decoded frames", "More RAM keeps more frames ready, so jumping around needs less decoding.", log_slider(view, p.cache_gb));
     let col = row(col, "Decode ahead", "How far ahead of the playhead frames are prepared.", num_slider(view, "lookahead", p.lookahead_secs, 1.0..=15.0, " s", 0, |p, x| p.lookahead_secs = x));
-    let stats = v.e.engine.cache_stats();
-    let col = row(col, "In use", "", label(format!("{:.2} GB · {} frames", stats.bytes as f32 / (1u64 << 30) as f32, stats.frames), &fonts::body(), theme::TEXT));
+    let in_use = match v.engine() {
+        Some(e) => {
+            let stats = e.cache_stats();
+            format!("{:.2} GB · {} frames", stats.bytes as f32 / (1u64 << 30) as f32, stats.frames)
+        }
+        None => NO_PROJECT.into(),
+    };
+    let col = row(col, "In use", "", label(in_use, &fonts::body(), theme::TEXT));
     let col = group(col, "QUALITY");
     let items = [360, 540, 720, 1080].map(|h| (h, format!("{h}p")));
     let col = row(
@@ -85,18 +93,24 @@ fn playback(v: &EditorView, view: &Entity<EditorView>, col: gpui::Div) -> gpui::
     row(col, "Decoder threads", "Applies the next time a project is opened.", choice(view, "threads", p.decode_threads, &items, |p, n| p.decode_threads = n))
 }
 
-fn audio(v: &EditorView, view: &Entity<EditorView>, col: gpui::Div) -> gpui::Div {
+fn audio<H: SettingsHost>(v: &H, view: &Entity<H>, col: gpui::Div) -> gpui::Div {
     let col = group(col, "SCRUBBING");
-    let col = row(col, "Play audio while scrubbing", "You hear the sound while you drag the playhead.", check(view, "scrub-audio", v.e.prefs.scrub_audio, |p| &mut p.scrub_audio));
+    let col = row(col, "Play audio while scrubbing", "You hear the sound while you drag the playhead.", check(view, "scrub-audio", v.prefs().scrub_audio, |p| &mut p.scrub_audio));
     let col = group(col, "OUTPUT");
-    let s = v.e.engine.audio_status().clone();
-    let col = row(col, "Device", "", div().flex_1().min_w_0().child(label_fit(s.device.clone(), &fonts::body(), theme::TEXT)));
-    let format = if s.null_device { "No output".to_string() } else { format!("{} channels · {} kHz", s.channels, s.rate / 1000) };
+    let (device, format) = match v.engine() {
+        Some(e) => {
+            let s = e.audio_status().clone();
+            let format = if s.null_device { "No output".to_string() } else { format!("{} channels · {} kHz", s.channels, s.rate / 1000) };
+            (s.device, format)
+        }
+        None => (NO_PROJECT.into(), NO_PROJECT.into()),
+    };
+    let col = row(col, "Device", "", div().flex_1().min_w_0().child(label_fit(device, &fonts::body(), theme::TEXT)));
     row(col, "Format", "", label(format, &fonts::body(), theme::TEXT))
 }
 
 /// egui `checkbox(&mut p.field, "")`.
-fn check(view: &Entity<EditorView>, id: &'static str, on: bool, field: fn(&mut Prefs) -> &mut bool) -> impl IntoElement {
+fn check<H: SettingsHost>(view: &Entity<H>, id: &'static str, on: bool, field: fn(&mut Prefs) -> &mut bool) -> impl IntoElement {
     let f = set_prefs(view, move |p| {
         let b = field(p);
         *b = !*b;
@@ -105,7 +119,7 @@ fn check(view: &Entity<EditorView>, id: &'static str, on: bool, field: fn(&mut P
 }
 
 /// egui `ComboBox` with `selectable_value`s (100 px wide).
-fn choice<T: Copy + PartialEq + 'static>(view: &Entity<EditorView>, id: &'static str, current: T, items: &[(T, String)], set: fn(&mut Prefs, T)) -> impl IntoElement {
+fn choice<H: SettingsHost, T: Copy + PartialEq + 'static>(view: &Entity<H>, id: &'static str, current: T, items: &[(T, String)], set: fn(&mut Prefs, T)) -> impl IntoElement {
     let selected = items.iter().find(|(v, _)| *v == current).map(|(_, t)| t.clone()).unwrap_or_default();
     let items: Vec<(T, String)> = items.to_vec();
     let view = view.clone();
@@ -122,14 +136,14 @@ fn choice<T: Copy + PartialEq + 'static>(view: &Entity<EditorView>, id: &'static
 }
 
 /// egui `Slider` with `suffix` and `fixed_decimals`.
-fn num_slider(view: &Entity<EditorView>, id: &'static str, value: f32, range: std::ops::RangeInclusive<f64>, suffix: &'static str, decimals: usize, set: fn(&mut Prefs, f32)) -> impl IntoElement {
+fn num_slider<H: SettingsHost>(view: &Entity<H>, id: &'static str, value: f32, range: std::ops::RangeInclusive<f64>, suffix: &'static str, decimals: usize, set: fn(&mut Prefs, f32)) -> impl IntoElement {
     let view = view.clone();
     let step = 10f64.powi(-(decimals as i32));
     slider(id, value as f64, range, move |x, w, cx| set_prefs(&view, move |p| set(p, x as f32))(w, cx)).suffix(suffix).decimals(decimals).step(step)
 }
 
 /// egui logarithmic `Slider` for "RAM for decoded frames" (0.25 – 32 GB).
-fn log_slider(view: &Entity<EditorView>, gb: f32) -> impl IntoElement {
+fn log_slider<H: SettingsHost>(view: &Entity<H>, gb: f32) -> impl IntoElement {
     const LO: f64 = 0.25;
     const HI: f64 = 32.0;
     let t = ((gb as f64).clamp(LO, HI) / LO).ln() / (HI / LO).ln();

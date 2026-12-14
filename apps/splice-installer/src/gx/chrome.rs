@@ -51,7 +51,7 @@ fn sidebar(p: &mut splice_ui::gp::paint::Painter, r: Rect, current: usize, steps
     p.rect_filled(r, 0.0, theme::BG_DEEP);
     p.line_segment([r.right_top(), r.right_bottom()], 1.0, theme::LINE);
     let lr = Rect::from_min_size(r.min + vec2(30.0, 36.0), Vec2::splat(58.0));
-    p.image(&brand::logo(), lr, 0.0);
+    brand::paint_logo(p, lr);
     brand::paint_wordmark(p, Pos2::new(lr.right() + 14.0, lr.center().y + 6.0), 28.0);
     p.text(r.left_top() + vec2(30.0, 118.0), Align2::LEFT_TOP, "SETUP", &fonts::semibold(10.5), theme::TEXT_FAINT);
     for (i, (_, label)) in steps.iter().enumerate() {

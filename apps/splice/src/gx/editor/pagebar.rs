@@ -25,7 +25,7 @@ pub fn show(_v: &mut EditorView, _window: &mut Window, cx: &mut Context<EditorVi
             p.line_segment([rect.left_top(), rect.right_top()], 1.0, theme::LINE);
             // Brand, bottom left.
             let lr = Rect::from_center_size(Pos2::new(rect.left() + 22.0, rect.center().y), Vec2::splat(20.0));
-            p.image(&brand::logo(), lr, 0.0);
+            brand::paint_logo(p, lr);
             p.text(lr.right_center() + vec2(8.0, 0.0), Align2::LEFT_CENTER, "Splice", &fonts::semibold(13.0), theme::TEXT);
             p.text(lr.right_center() + vec2(56.0, 1.0), Align2::LEFT_CENTER, brand::version_label(), &fonts::regular(10.5), theme::TEXT_FAINT);
             // Pages, centred.

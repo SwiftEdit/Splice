@@ -82,7 +82,7 @@ fn overlay(p: &mut Painter, rect: Rect, status: &str, tc: &str, shown: f32) {
     let l = layout(rect.width(), rect.height());
     let at = |x: f32, y: f32| rect.min + vec2(x, y);
     let mark = Rect::from_min_size(at(l.mark[0], l.mark[1]), vec2(l.mark[2], l.mark[3]));
-    p.image(&brand::logo(), mark, 0.0);
+    brand::paint_logo(p, mark);
     p.text(at(l.name_x, l.top_y), Align2::LEFT_CENTER, "Splice", &fonts::semibold(16.0 * UNIT), theme::TEXT);
     p.text(at(l.right_x, l.top_y), Align2::RIGHT_CENTER, tc.to_string(), &fonts::mono(12.0 * UNIT), theme::TEXT_DIM);
     let small = fonts::regular(12.0 * UNIT);

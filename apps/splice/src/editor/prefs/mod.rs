@@ -25,15 +25,21 @@ const SIDEBAR_W: f32 = 190.0;
 
 impl Editor {
     pub fn settings_ui(&mut self, ctx: &egui::Context) {
-        if !self.settings_open {
-            return;
+        if self.settings_open {
+            window(ctx, &mut self.settings_open, &mut self.settings_page, &mut self.prefs, Some(&self.engine));
         }
+    }
+}
+
+/// The Settings window (the caller shows it while `open`).
+pub fn window(ctx: &egui::Context, open: &mut bool, page_index: &mut usize, prefs: &mut Prefs, engine: Option<&splice_engine::Engine>) {
+    {
         let modal = egui::Modal::new(egui::Id::unique("settings-modal")).frame(egui::Frame::NONE.fill(theme::BG_PANEL).corner_radius(8)).show(ctx, |ui| {
             let (rect, _) = ui.allocate_exact_size(SIZE, Sense::hover());
             let side = Rect::from_min_size(rect.min, Vec2::new(SIDEBAR_W, rect.height()));
             let body = Rect::from_min_max(Pos2::new(side.right(), rect.top()), rect.max);
-            sidebar(ui, side, &mut self.settings_page);
-            let page = self.settings_page.min(CATEGORIES.len() - 1);
+            sidebar(ui, side, page_index);
+            let page = (*page_index).min(CATEGORIES.len() - 1);
             let inner = body.shrink2(Vec2::new(28.0, 22.0));
             let mut close = false;
             ui.scope_builder(egui::UiBuilder::new().max_rect(inner), |ui| {
@@ -42,14 +48,14 @@ impl Editor {
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         close = ui.button("Close").clicked();
                         if ui.button("Reset Page").on_hover_text("Set this page back to the defaults").clicked() {
-                            pages::reset(&mut self.prefs, page);
+                            pages::reset(prefs, page);
                         }
                     });
                 });
                 ui.add_space(14.0);
                 egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| match page {
                     6 => keys::show(ui),
-                    _ => pages::show(self, ui, page),
+                    _ => pages::show(prefs, engine, ui, page),
                 });
             });
             if close {
@@ -57,9 +63,12 @@ impl Editor {
             }
         });
         if modal.should_close() {
-            self.settings_open = false;
+            *open = false;
         }
     }
+}
+
+impl Editor {
 
     /// Applies preferences that change running parts (engine, scale).
     pub fn apply_prefs(&mut self, old: &Prefs) {

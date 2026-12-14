@@ -41,7 +41,9 @@ pub fn logo_texture(ctx: &egui::Context) -> TextureHandle {
     if let Some(t) = ctx.data(|d| d.get_temp::<TextureHandle>(id)) {
         return t;
     }
-    let t = ctx.load_texture("splice-logo", logo_image(512), TextureOptions::LINEAR);
+    // Mipmaps, so the 512 px render stays smooth at icon sizes.
+    let opts = TextureOptions { mipmap_mode: Some(egui::TextureFilter::Linear), ..TextureOptions::LINEAR };
+    let t = ctx.load_texture("splice-logo", logo_image(512), opts);
     ctx.data_mut(|d| d.insert_temp(id, t.clone()));
     t
 }

@@ -22,6 +22,13 @@ pub struct AudioOutput {
 
 impl AudioOutput {
     pub fn start(shared: Arc<Shared>) -> Self {
+        // Screenshot runs (`SPLICE_AUTOPILOT`) and `SPLICE_NO_AUDIO` play
+        // silently: the timer clock drives playback, nothing is heard.
+        if std::env::var_os("SPLICE_AUTOPILOT").is_some() || std::env::var_os("SPLICE_NO_AUDIO").is_some() {
+            spawn_null(shared);
+            let status = AudioStatus { device: "No output (silent run)".into(), channels: 2, rate: SAMPLE_RATE, null_device: true };
+            return Self { _stream: None, status };
+        }
         match open_device(shared.clone()) {
             Ok((stream, status)) => Self { _stream: Some(stream), status },
             Err(e) => {

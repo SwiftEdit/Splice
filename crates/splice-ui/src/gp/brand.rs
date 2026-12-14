@@ -4,7 +4,8 @@ use super::paint::Painter;
 use super::{fonts, theme};
 use egui::emath::{vec2, Align2, Pos2, Rect};
 use gpui::{RenderImage, SharedString};
-use std::sync::{Arc, OnceLock};
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex, OnceLock};
 
 pub use crate::brand::{version_label, PRODUCT, VENDOR, VERSION};
 
@@ -18,15 +19,32 @@ pub fn render_image(width: u32, height: u32, rgba: &[u8]) -> Arc<RenderImage> {
     Arc::new(RenderImage::new(vec![image::Frame::new(buf)]))
 }
 
-/// The logo, rendered once at 512 px.
-pub fn logo() -> Arc<RenderImage> {
-    static LOGO: OnceLock<Arc<RenderImage>> = OnceLock::new();
-    LOGO.get_or_init(|| {
-        let img = crate::brand::logo_image(512);
-        let rgba: Vec<u8> = img.pixels().iter().flat_map(|c| c.to_srgba_unmultiplied()).collect();
-        render_image(512, 512, &rgba)
-    })
-    .clone()
+/// The logo rendered at `size` × `size` device pixels (cached per size).
+/// GPUI scales images without mipmaps, so a big render shrunk to icon size
+/// looks ragged; each place draws one rendered at its own size instead.
+pub fn logo_px(size: u32) -> Arc<RenderImage> {
+    static CACHE: OnceLock<Mutex<HashMap<u32, Arc<RenderImage>>>> = OnceLock::new();
+    let size = size.clamp(8, 1024);
+    let mut cache = CACHE.get_or_init(Default::default).lock().unwrap();
+    cache
+        .entry(size)
+        .or_insert_with(|| {
+            let img = crate::brand::logo_image(size);
+            let rgba: Vec<u8> = img.pixels().iter().flat_map(|c| c.to_srgba_unmultiplied()).collect();
+            render_image(size, size, &rgba)
+        })
+        .clone()
+}
+
+/// The logo for a `side` px (logical) square in `window`.
+pub fn logo(window: &gpui::Window, side: f32) -> Arc<RenderImage> {
+    logo_px((side * window.scale_factor()).round() as u32)
+}
+
+/// Paints the logo sharp into `r`.
+pub fn paint_logo(p: &mut Painter, r: Rect) {
+    let img = logo(p.window, r.width());
+    p.image(&img, r, 0.0);
 }
 
 /// Window / taskbar icon pixels (RGBA, 256²).

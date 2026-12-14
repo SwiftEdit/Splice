@@ -1,14 +1,17 @@
 //! The settings pages (one per sidebar category).
 
-use super::super::Editor;
 use crate::prefs::Prefs;
+use splice_engine::Engine;
 use egui::{ComboBox, RichText, Slider, Ui, Vec2};
 use splice_ui::{fonts, theme};
 
 const LABEL_W: f32 = 230.0;
 
-pub fn show(e: &mut Editor, ui: &mut Ui, page: usize) {
-    let p = &mut e.prefs;
+/// Shown for live values while no project is open.
+const NO_PROJECT: &str = "Shown while a project is open";
+
+/// Page `page`; `engine` is the playback engine while a project is open.
+pub fn show(p: &mut Prefs, engine: Option<&Engine>, ui: &mut Ui, page: usize) {
     match page {
         0 => {
             group(ui, "PROJECTS");
@@ -88,13 +91,12 @@ pub fn show(e: &mut Editor, ui: &mut Ui, page: usize) {
                 ui.checkbox(&mut p.safe_areas, "");
             });
         }
-        4 => playback(e, ui),
-        _ => audio(e, ui),
+        4 => playback(p, engine, ui),
+        _ => audio(p, engine, ui),
     }
 }
 
-fn playback(e: &mut Editor, ui: &mut Ui) {
-    let p = &mut e.prefs;
+fn playback(p: &mut Prefs, engine: Option<&Engine>, ui: &mut Ui) {
     group(ui, "MEMORY");
     row(ui, "RAM for decoded frames", "More RAM keeps more frames ready, so jumping around needs less decoding.", |ui| {
         ui.add(Slider::new(&mut p.cache_gb, 0.25..=32.0).logarithmic(true).suffix(" GB").fixed_decimals(2));
@@ -102,9 +104,15 @@ fn playback(e: &mut Editor, ui: &mut Ui) {
     row(ui, "Decode ahead", "How far ahead of the playhead frames are prepared.", |ui| {
         ui.add(Slider::new(&mut p.lookahead_secs, 1.0..=15.0).suffix(" s").fixed_decimals(0));
     });
-    let stats = e.engine.cache_stats();
+    let in_use = match engine {
+        Some(e) => {
+            let stats = e.cache_stats();
+            format!("{:.2} GB · {} frames", stats.bytes as f32 / (1u64 << 30) as f32, stats.frames)
+        }
+        None => NO_PROJECT.into(),
+    };
     row(ui, "In use", "", |ui| {
-        ui.label(format!("{:.2} GB · {} frames", stats.bytes as f32 / (1u64 << 30) as f32, stats.frames));
+        ui.label(in_use);
     });
     group(ui, "QUALITY");
     row(ui, "Preview resolution", "Applies the next time a project is opened. Export always uses full quality.", |ui| {
@@ -124,18 +132,25 @@ fn playback(e: &mut Editor, ui: &mut Ui) {
     });
 }
 
-fn audio(e: &mut Editor, ui: &mut Ui) {
+fn audio(p: &mut Prefs, engine: Option<&Engine>, ui: &mut Ui) {
     group(ui, "SCRUBBING");
     row(ui, "Play audio while scrubbing", "You hear the sound while you drag the playhead.", |ui| {
-        ui.checkbox(&mut e.prefs.scrub_audio, "");
+        ui.checkbox(&mut p.scrub_audio, "");
     });
     group(ui, "OUTPUT");
-    let s = e.engine.audio_status().clone();
+    let (device, format) = match engine {
+        Some(e) => {
+            let s = e.audio_status().clone();
+            let format = if s.null_device { "No output".to_string() } else { format!("{} channels · {} kHz", s.channels, s.rate / 1000) };
+            (s.device, format)
+        }
+        None => (NO_PROJECT.into(), NO_PROJECT.into()),
+    };
     row(ui, "Device", "", |ui| {
-        ui.add(egui::Label::new(&s.device).truncate());
+        ui.add(egui::Label::new(&device).truncate());
     });
     row(ui, "Format", "", |ui| {
-        ui.label(if s.null_device { "No output".to_string() } else { format!("{} channels · {} kHz", s.channels, s.rate / 1000) });
+        ui.label(format);
     });
 }
 

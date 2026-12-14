@@ -9,7 +9,7 @@ use splice_ui::icons;
 pub fn show(v: &mut InstallerView, s: Stack, cx: &mut Context<InstallerView>) -> Stack {
     let logo = paint_canvas(|p, r| {
         let lr = Rect::from_center_size(r.center(), Vec2::splat(112.0));
-        p.image(&brand::logo(), lr, 0.0);
+        brand::paint_logo(p, lr);
         let badge = Rect::from_center_size(lr.right_bottom() - vec2(10.0, 10.0), Vec2::splat(30.0));
         p.circle_filled(badge.center(), 15.0, theme::BG_PANEL);
         p.text(badge.center(), Align2::CENTER_CENTER, icons::CIRCLE_CHECK, &fonts::regular(26.0), theme::METER_LOW);
