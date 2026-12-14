@@ -77,8 +77,9 @@ impl eframe::App for SpliceApp {
         let mut next: Option<Box<dyn FnOnce(&mut SpliceApp)>> = None;
         match &mut self.stage {
             Stage::Splash(s) => {
-                s.ui(ui);
-                if let Some(report) = s.finished() {
+                let finished = s.tick();
+                crate::splash_egui::ui(s, ui);
+                if let Some(report) = finished {
                     self.boot = report;
                     let c = ctx.clone();
                     next = Some(Box::new(move |app| {

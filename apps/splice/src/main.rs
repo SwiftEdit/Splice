@@ -10,6 +10,7 @@ mod prefs;
 mod rollout;
 mod settings;
 mod splash;
+mod splash_egui;
 mod welcome;
 
 fn main() -> eframe::Result {

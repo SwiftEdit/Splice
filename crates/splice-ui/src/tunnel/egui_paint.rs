@@ -21,6 +21,12 @@ pub fn paint(p: &Painter, rect: Rect, shapes: &[Shape]) {
             Shape::Circle { center, radius, color: c } => {
                 p.circle_filled(pt(*center), radius * s, color(*c));
             }
+            Shape::Glow { center, radius, steps, color: c } => {
+                for i in 0..*steps {
+                    let r = radius * (1.0 - f32::from(i) / f32::from(*steps));
+                    p.circle_filled(pt(*center), r * s, color(*c));
+                }
+            }
             Shape::Line { a, b, width, color: c } => {
                 p.line_segment([pt(*a), pt(*b)], Stroke::new(width * s, color(*c)));
             }

@@ -10,8 +10,8 @@
 pub mod atmosphere;
 mod draw;
 pub mod egui_paint;
-pub mod gp_paint;
 mod mesh;
+pub mod raster;
 
 pub use draw::Shape;
 use mesh::{centroid, cross, dot, norm, rot, sub, Mesh, V3};
@@ -231,10 +231,7 @@ impl Scene {
         let mut out = Vec::with_capacity(900);
         out.push(Shape::Rect { min: [0.0, 0.0], max: [W, H], color: rgba(BG, 1.0) });
         // Faint accent glow in the centre: stacked discs adding up to ~0.07.
-        for i in 0..STEPS {
-            let r = 320.0 * (1.0 - f32::from(i) / f32::from(STEPS));
-            out.push(Shape::Circle { center: [W / 2.0, H / 2.0], radius: r, color: rgba(ACC, 0.077 / f32::from(STEPS)) });
-        }
+        out.push(Shape::Glow { center: [W / 2.0, H / 2.0], radius: 320.0, steps: STEPS, color: rgba(ACC, 0.077 / f32::from(STEPS)) });
         for (_, item) in self.items() {
             self.item(&mut out, &item);
         }
