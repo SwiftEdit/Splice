@@ -2,6 +2,7 @@
 //! viewer (transforms, keyframes, fades, transitions) and pipes the pictures
 //! into FFmpeg, which encodes them together with the surround mix.
 
+mod audio_only;
 pub mod raster;
 mod source;
 
@@ -49,7 +50,7 @@ pub fn start(project: &Project, s: &ExportSettings) -> Result<ExportJob, String>
     std::thread::Builder::new()
         .name("splice-export".into())
         .spawn(move || {
-            let result = run(&ffmpeg, &project, &s, &state, &cancel);
+            let result = if s.audio_only { audio_only::run(&ffmpeg, &project, &s, &state, &cancel) } else { run(&ffmpeg, &project, &s, &state, &cancel) };
             *state.lock().unwrap() = match result {
                 Ok(()) => (1.0, format!("Done: {}", s.output_path().display())),
                 Err(e) => (0.0, e),
@@ -166,3 +167,6 @@ fn decode_size(c: &Clip, info: &splice_core::MediaInfo, out: (usize, usize)) -> 
     let even = |v: f32| ((v.round() as usize).max(2) + 1) & !1;
     (even(iw * fit).min(8192), even(ih * fit).min(8192))
 }
+
+#[cfg(test)]
+mod tests;

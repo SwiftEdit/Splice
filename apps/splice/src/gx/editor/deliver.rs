@@ -6,10 +6,11 @@ mod parts;
 
 use super::{pagebar, panel_frame, shared, timeline, topbar, viewer, EditorView};
 use crate::editor::export::PRESETS;
+use crate::editor::export_settings::{AUDIO_KBPS, VIDEO_KBPS};
 use crate::editor::render;
 use crate::layouts::Target;
 use gpui::{div, prelude::*, px, Context, Window};
-use splice_ui::gp::controls::{combo, slider, splitter};
+use splice_ui::gp::controls::{combo, splitter, MenuItem};
 use splice_ui::gp::paint::paint_canvas;
 use splice_ui::gp::widgets::{button, button_styled, label, prop_row, FontExt};
 use splice_ui::gp::{fonts, theme, Align2, Vec2};
@@ -64,25 +65,28 @@ fn settings(v: &mut EditorView, window: &mut Window, cx: &mut Context<EditorView
     .left_0()
     .w_full()
     .h(px(30.0));
+    v.e.deliver.settings.follow(&v.e.project);
     let s = &v.e.deliver.settings;
-    let mut presets = div().flex().flex_wrap().gap_x(px(6.0)).gap_y(px(5.0)).pl(px(10.0));
-    for (i, preset) in PRESETS.iter().enumerate() {
-        let on = s.preset == i;
-        presets = presets.child(
+    let mut presets = div().flex().flex_col().gap(px(5.0));
+    for (title, audio_only) in [("VIDEO", false), ("SOUND ONLY", true)] {
+        let mut row = div().flex().flex_wrap().gap_x(px(6.0)).gap_y(px(5.0)).pl(px(10.0));
+        for (i, preset) in PRESETS.iter().enumerate().filter(|(_, p)| p.audio_only == audio_only) {
+            let on = s.preset == i;
             // egui keeps a button's own fill on hover and only adds the outline.
-            {
-                let fill = if on { theme::ACCENT } else { theme::BG_WIDGET };
-                let color = if on { gpui::black().into() } else { theme::TEXT };
+            let fill = if on { theme::ACCENT } else { theme::BG_WIDGET };
+            let color = if on { gpui::black().into() } else { theme::TEXT };
+            row = row.child(
                 button_styled(("render-preset", i), preset.name, fill, color, fill, theme::LINE_SOFT)
-            }
-                .min_w(px(86.0))
-                .min_h(px(46.0))
-                .font_id(&fonts::regular(11.5))
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    this.e.deliver.settings.apply_preset(i);
-                    cx.notify();
-                })),
-        );
+                    .min_w(px(86.0))
+                    .min_h(px(40.0))
+                    .font_id(&fonts::regular(11.5))
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.e.deliver.settings.apply_preset(i);
+                        cx.notify();
+                    })),
+            );
+        }
+        presets = presets.child(div().pl(px(10.0)).child(label(title, &fonts::semibold(10.0), theme::TEXT_FAINT))).child(row).child(space(9.0));
     }
     let file_name = parts::file_name_field(v, window, cx);
     let location = div()
@@ -91,24 +95,25 @@ fn settings(v: &mut EditorView, window: &mut Window, cx: &mut Context<EditorView
         .gap(px(6.0))
         .child(label(parts::elide(&s.folder.display().to_string(), 26), &fonts::body(), theme::TEXT_DIM))
         .child(button("render-browse", "Browse").on_click(cx.listener(|this, _, _, cx| parts::pick_folder(this, cx))));
-    let (codec, container) = s.audio_codec_for_layout();
-    let format = format!("{} · {}", container.to_uppercase(), crate::editor::encoders::effective(&s.video_codec));
-    let quality = div()
-        .flex()
-        .items_center()
-        .gap(px(6.0))
-        .child({
-            let view = view.clone();
-            slider("render-crf", s.crf as f64, 14.0..=32.0, move |crf, _, cx| {
-                view.update(cx, |this, cx| {
-                    this.e.deliver.settings.crf = crf.round() as u32;
-                    cx.notify();
+    let resolution = {
+        let (view, sizes, now) = (view.clone(), s.resolutions(), (s.width, s.height));
+        combo("render-size", format!("{} × {}", s.width, s.height), move || {
+            sizes
+                .into_iter()
+                .map(|r| {
+                    let view = view.clone();
+                    MenuItem::item(format!("{} × {}", r.0, r.1), r == now, move |_, cx| {
+                        view.update(cx, |this, cx| {
+                            this.e.deliver.settings.set_resolution(r);
+                            cx.notify();
+                        })
+                    })
                 })
-            })
-            .decimals(0)
-            .step(1.0)
+                .collect()
         })
-        .child(label("CRF", &fonts::body(), theme::TEXT));
+    };
+    let video_rate = parts::rate_slider(&view, "render-vrate", s.video_kbps, VIDEO_KBPS, |s, k| s.video_kbps = k);
+    let audio_rate = parts::rate_slider(&view, "render-arate", s.audio_kbps, AUDIO_KBPS, |s, k| s.audio_kbps = k);
     let current = s.audio_layout;
     let audio_text = format!("{}  ·  {}", crate::layouts::display_name(current), current.badge());
     let menu_view = view.clone();
@@ -150,14 +155,14 @@ fn settings(v: &mut EditorView, window: &mut Window, cx: &mut Context<EditorView
                 .gap(px(5.0))
                 .pt(px(36.0))
                 .child(presets)
-                .child(space(10.0))
                 .child(prop_row("File name", file_name))
                 .child(prop_row("Location", location))
-                .child(prop_row("Format", body_label(format)))
-                .child(prop_row("Resolution", body_label(format!("{} × {}", s.width, s.height))))
-                .child(prop_row("Quality", quality))
-                .child(prop_row("Audio", audio))
-                .child(prop_row("Audio codec", body_label(format!("{codec} · {} ch", s.audio_layout.channels()))))
+                .child(prop_row("Format", body_label(s.format_label())))
+                .when(!s.audio_only, |d| d.child(prop_row("Resolution", resolution)))
+                .when(s.has_video_rate(), |d| d.child(prop_row("Video bitrate", video_rate)).child(parts::hint(s.video_hint())))
+                .child(prop_row("Speakers", audio))
+                .map(|d| if s.has_audio_rate() { d.child(prop_row("Audio bitrate", audio_rate)).child(parts::hint(s.audio_hint())) } else { d.child(parts::hint(&s.lossless_note())) })
+                .child(prop_row("File size", label(s.size_estimate(), &fonts::body(), theme::TEXT_DIM)))
                 .child(space(14.0))
                 .child(div().px(px(10.0)).child(action.w_full().h(px(36.0))))
                 .child(space(10.0))

@@ -6,103 +6,8 @@ use splice_core::track::db_to_gain;
 use splice_core::{ChannelLayout, Ease, MediaId, PanMatrix, Param, Project, SurroundPan, Timeline, TrackKind};
 use std::collections::HashMap;
 use std::fmt::Write as _;
-use std::path::PathBuf;
 
-pub struct Preset {
-    pub name: &'static str,
-    container: &'static str,
-    video_codec: &'static str,
-    audio_codec: &'static str,
-    audio_kbps: u32,
-    crf: u32,
-    layout: Option<ChannelLayout>,
-}
-
-pub const PRESETS: [Preset; 4] = [
-    Preset { name: "H.264 Master", container: "mp4", video_codec: "libx264", audio_codec: "aac", audio_kbps: 384, crf: 18, layout: None },
-    Preset { name: "H.265 / HEVC", container: "mp4", video_codec: "libx265", audio_codec: "aac", audio_kbps: 384, crf: 22, layout: None },
-    Preset { name: "ProRes 422", container: "mov", video_codec: "prores_ks", audio_codec: "pcm_s24le", audio_kbps: 0, crf: 18, layout: None },
-    Preset { name: "YouTube", container: "mp4", video_codec: "libx264", audio_codec: "aac", audio_kbps: 320, crf: 20, layout: Some(ChannelLayout::Stereo) },
-];
-
-#[derive(Clone, Debug)]
-pub struct ExportSettings {
-    pub preset: usize,
-    pub file_name: String,
-    pub folder: PathBuf,
-    pub container: String,
-    pub video_codec: String,
-    pub audio_codec: String,
-    pub audio_kbps: u32,
-    pub crf: u32,
-    pub width: u32,
-    pub height: u32,
-    pub audio_layout: ChannelLayout,
-}
-
-impl ExportSettings {
-    pub fn for_project(p: &Project) -> Self {
-        let mut s = Self {
-            preset: 0,
-            file_name: p.name.clone(),
-            folder: dirs::video_dir().unwrap_or_else(crate::settings::documents_dir),
-            container: String::new(),
-            video_codec: String::new(),
-            audio_codec: String::new(),
-            audio_kbps: 0,
-            crf: 18,
-            width: p.timeline.width,
-            height: p.timeline.height,
-            audio_layout: p.timeline.master_layout,
-        };
-        s.apply_preset(0);
-        s.audio_layout = p.timeline.master_layout.max_stereo();
-        s
-    }
-
-    pub fn apply_preset(&mut self, i: usize) {
-        let p = &PRESETS[i];
-        self.preset = i;
-        self.container = p.container.into();
-        self.video_codec = p.video_codec.into();
-        self.audio_codec = p.audio_codec.into();
-        self.audio_kbps = p.audio_kbps;
-        self.crf = p.crf;
-        if let Some(l) = p.layout {
-            self.audio_layout = l;
-        }
-    }
-
-    pub fn output_path(&self) -> PathBuf {
-        self.folder.join(format!("{}.{}", self.file_name, self.audio_codec_for_layout().1))
-    }
-
-    /// AAC only carries the classic layouts; immersive / custom layouts are
-    /// rendered as 24-bit PCM in a QuickTime container (any channel count).
-    pub fn audio_codec_for_layout(&self) -> (String, String) {
-        let l = self.audio_layout;
-        let aac_ok = splice_core::PRESETS.iter().any(|p| p.1 == l) && !l.has_height();
-        if self.audio_codec == "aac" && !aac_ok {
-            ("pcm_s24le".into(), "mov".into())
-        } else {
-            (self.audio_codec.clone(), self.container.clone())
-        }
-    }
-}
-
-trait MaxStereo {
-    fn max_stereo(self) -> ChannelLayout;
-}
-
-impl MaxStereo for ChannelLayout {
-    fn max_stereo(self) -> ChannelLayout {
-        if self == ChannelLayout::Mono {
-            ChannelLayout::Stereo
-        } else {
-            self
-        }
-    }
-}
+pub use super::export_settings::{ExportSettings, PRESETS};
 
 fn ff_layout(l: ChannelLayout) -> String {
     l.ff_name()
@@ -219,17 +124,23 @@ pub fn encoder_args(s: &ExportSettings, fps: f64, frames: i64) -> Vec<String> {
     args.extend(["-r".into(), format!("{fps}"), "-c:v".into(), encoder.clone()]);
     match encoder.as_str() {
         "prores_ks" => args.extend(["-profile:v", "2", "-pix_fmt", "yuv422p10le"].map(String::from)),
-        e => args.extend(super::encoders::quality_args(e, s.crf, s.width, s.height, fps)),
+        e => args.extend(super::encoders::bitrate_args(e, s.video_kbps)),
     }
-    let (audio_codec, container) = s.audio_codec_for_layout();
-    args.extend(["-c:a".into(), audio_codec.clone()]);
-    if s.audio_kbps > 0 && audio_codec == "aac" {
-        args.extend(["-b:a".into(), format!("{}k", s.audio_kbps)]);
-    }
-    if container == "mp4" {
+    args.extend(audio_args(s));
+    if s.audio_codec_for_layout().1 == "mp4" {
         args.extend(["-movflags".into(), "+faststart".into()]);
     }
     args.extend(["-frames:v".into(), frames.to_string(), s.output_path().to_string_lossy().to_string()]);
+    args
+}
+
+/// Audio codec and bitrate.
+pub fn audio_args(s: &ExportSettings) -> Vec<String> {
+    let (codec, _) = s.audio_codec_for_layout();
+    let mut args = vec!["-c:a".to_string(), codec.clone()];
+    if s.has_audio_rate() {
+        args.extend(["-b:a".into(), format!("{}k", s.audio_kbps)]);
+    }
     args
 }
 

@@ -57,24 +57,13 @@ pub fn effective(codec: &str) -> String {
     candidates(codec).iter().find(|c| have.contains(**c)).map(|c| c.to_string()).unwrap_or_else(|| codec.to_string())
 }
 
-/// Quality arguments: CRF for x264/x265, a bitrate for the other encoders
-/// (derived from the CRF and the picture size).
-pub fn quality_args(encoder: &str, crf: u32, width: u32, height: u32, fps: f64) -> Vec<String> {
-    if encoder.starts_with("libx26") {
-        return ["-crf", &crf.to_string(), "-preset", "medium", "-pix_fmt", "yuv420p"].map(String::from).to_vec();
-    }
-    // 0.25 bits per pixel at CRF 18, halving every 6 CRF steps.
-    let bpp = 0.25 * 2f64.powf((18.0 - crf as f64) / 6.0);
-    let kbps = (width as f64 * height as f64 * fps * bpp / 1000.0).clamp(2_000.0, 150_000.0) as u64;
+/// Bitrate arguments: an average rate with room for short peaks, the same
+/// for x264/x265 and the system encoders.
+pub fn bitrate_args(encoder: &str, kbps: u32) -> Vec<String> {
     let pix = if encoder.ends_with("_mf") { "nv12" } else { "yuv420p" };
-    vec![
-        "-b:v".into(),
-        format!("{kbps}k"),
-        "-maxrate".into(),
-        format!("{}k", kbps * 3 / 2),
-        "-bufsize".into(),
-        format!("{}k", kbps * 2),
-        "-pix_fmt".into(),
-        pix.into(),
-    ]
+    let mut v: Vec<String> = ["-b:v".into(), format!("{kbps}k"), "-maxrate".into(), format!("{}k", kbps * 3 / 2), "-bufsize".into(), format!("{}k", kbps * 2), "-pix_fmt".into(), pix.into()].to_vec();
+    if encoder.starts_with("libx26") {
+        v.extend(["-preset".into(), "medium".into()]);
+    }
+    v
 }

@@ -5,6 +5,10 @@ use super::super::EditorView;
 use gpui::{div, prelude::*, px, Context, Entity, Subscription, Window};
 use splice_ui::gp::input::{InputEvent, TextInput};
 use splice_ui::gp::paint::paint_canvas;
+use crate::editor::export::ExportSettings;
+use crate::editor::export_settings::{nearest, rate_label};
+use splice_ui::gp::controls::slider;
+use splice_ui::gp::widgets::{label, prop_row};
 use splice_ui::gp::{fonts, theme, Align2, Rect, Vec2};
 
 /// The file name text field (kept while the Deliver page is shown).
@@ -68,4 +72,26 @@ pub fn progress_bar(progress: f32, status: String) -> impl IntoElement {
 /// `crate::editor::media_pool::elide`: at most `n` characters, else cut with "…".
 pub fn elide(s: &str, n: usize) -> String {
     if s.chars().count() <= n { s.to_string() } else { format!("{}…", s.chars().take(n - 1).collect::<String>()) }
+}
+
+/// A bitrate slider stepping through `stops`, with the rate as text (as
+/// the egui `rate_row`).
+pub fn rate_slider(view: &Entity<EditorView>, id: &'static str, kbps: u32, stops: &'static [u32], set: fn(&mut ExportSettings, u32)) -> impl IntoElement {
+    let i = nearest(stops, kbps);
+    let view = view.clone();
+    let rail = slider(id, i as f64, 0.0..=(stops.len() - 1) as f64, move |x, _, cx| {
+        let k = stops[(x.round() as usize).min(stops.len() - 1)];
+        view.update(cx, |this, cx| {
+            set(&mut this.e.deliver.settings, k);
+            cx.notify();
+        })
+    })
+    .step(1.0)
+    .show_value(false);
+    div().flex().items_center().gap(px(6.0)).child(rail).child(label(rate_label(stops[i]), &fonts::body(), theme::TEXT))
+}
+
+/// Explanation under a setting (the egui `hint`).
+pub fn hint(text: &str) -> impl IntoElement {
+    prop_row("", label(text.to_string(), &fonts::regular(11.0), theme::TEXT_FAINT))
 }

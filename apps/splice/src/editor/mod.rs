@@ -15,6 +15,7 @@ pub(crate) mod fx_worker;
 pub(crate) mod fx_preview;
 pub(crate) mod inspector_fx;
 pub mod export;
+pub mod export_settings;
 pub mod render;
 mod generators;
 mod inspector;
