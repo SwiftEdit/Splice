@@ -45,6 +45,10 @@ pub fn show(e: &mut Editor, ui: &mut Ui, g: &Geometry) {
         p.rect_filled(Rect::from_min_max(Pos2::new(x, cache_y - 1.0), Pos2::new(x + 3.0, cache_y + 1.0)), CornerRadius::ZERO, col);
     }
     ui.painter().line_segment([g.ruler.left_bottom(), g.ruler.right_bottom()], Stroke::new(1.0, theme::LINE));
+    for m in &tl.markers {
+        let pts = marker_shape(view.x(m.frame as f64, g.ruler.left()), g.ruler.bottom());
+        ui.painter().with_clip_rect(g.ruler).add(egui::Shape::convex_polygon(pts.to_vec(), theme::MARKER, Stroke::NONE));
+    }
     // Scrub
     let resp = ui.interact(g.ruler, ui.scope_id().with("ruler"), Sense::click_and_drag());
     // Held = scrub: the picture follows the mouse, the audio glides after it.
@@ -66,4 +70,10 @@ pub(crate) fn ruler_ready(e: &Editor, g: &Geometry, view: &super::TimelineView) 
     let x0 = g.ruler.left();
     let cols = (g.ruler.width() / 3.0) as usize;
     e.engine.ready_map((0..cols).map(|c| view.frame_at(x0 + c as f32 * 3.0, x0).floor() as i64))
+}
+
+/// A marker: a small pennant standing on the ruler's bottom edge (both
+/// frontends draw this shape).
+pub(crate) fn marker_shape(x: f32, bottom: f32) -> [Pos2; 5] {
+    [Pos2::new(x - 4.0, bottom - 12.0), Pos2::new(x + 4.0, bottom - 12.0), Pos2::new(x + 4.0, bottom - 6.0), Pos2::new(x, bottom - 2.0), Pos2::new(x - 4.0, bottom - 6.0)]
 }

@@ -13,6 +13,9 @@ pub struct Timeline {
     /// Ordered bottom-up per kind: the first video track is V1 (lowest layer).
     pub tracks: Vec<Track>,
     pub clips: Vec<Clip>,
+    /// Kept in the timeline's `.splicemarks` file, not in its RON file.
+    #[serde(skip)]
+    pub markers: Vec<crate::marker::Marker>,
 }
 
 impl Timeline {
@@ -26,6 +29,7 @@ impl Timeline {
             master_gain_db: 0.0,
             tracks: Vec::new(),
             clips: Vec::new(),
+            markers: Vec::new(),
         };
         tl.add_track(TrackKind::Video, ChannelLayout::Stereo);
         tl.add_track(TrackKind::Video, ChannelLayout::Stereo);

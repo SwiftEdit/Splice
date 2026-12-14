@@ -5,6 +5,7 @@
 //! codec FFmpeg knows, and isolates crashes in broken files from the editor.
 
 pub mod audio;
+pub mod cache;
 pub mod ffmpeg;
 pub mod frame;
 pub mod probe;

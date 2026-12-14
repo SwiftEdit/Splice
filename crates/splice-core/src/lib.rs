@@ -15,6 +15,7 @@ pub mod ids;
 pub mod layout;
 pub mod layout_info;
 pub mod layout_matrix;
+pub mod marker;
 pub mod media;
 pub mod package;
 pub mod pan;

@@ -7,7 +7,7 @@
 //! packed library points there, so the unpacked project doesn't need the
 //! original files.
 
-use super::{document, free_folder, Error, LIBRARY_FILE, MEDIA_DIR, PROJECT_FILE};
+use super::{document, free_folder, Error, LIBRARY_FILE, MEDIA_DIR, PROJECT_FILE, TIMELINES_DIR};
 use crate::Project;
 use std::collections::HashSet;
 use std::fs::File;
@@ -35,8 +35,8 @@ impl Default for Options {
 /// An export ready to be written (on any thread).
 #[derive(Debug)]
 pub struct Export {
-    project: String,
-    library: String,
+    /// `project.ron`, `library.db` and `Timelines/…`: (path in the package, bytes).
+    meta: Vec<(String, Vec<u8>)>,
     /// Files to pack: (source, path in the package).
     files: Vec<(PathBuf, String)>,
 }
@@ -80,10 +80,12 @@ pub fn prepare(project: &Project, options: Options) -> Result<Export, Error> {
         }
     }
     document::write(&p, &scratch)?;
-    let project = std::fs::read_to_string(scratch.join(PROJECT_FILE))?;
-    let library = std::fs::read_to_string(scratch.join(LIBRARY_FILE))?;
+    let mut meta = vec![(PROJECT_FILE.to_string(), std::fs::read(scratch.join(PROJECT_FILE))?), (LIBRARY_FILE.to_string(), std::fs::read(scratch.join(LIBRARY_FILE))?)];
+    for e in std::fs::read_dir(scratch.join(TIMELINES_DIR))?.filter_map(Result::ok) {
+        meta.push((format!("{TIMELINES_DIR}/{}", e.file_name().to_string_lossy()), std::fs::read(e.path())?));
+    }
     let _ = std::fs::remove_dir_all(&scratch);
-    Ok(Export { project, library, files })
+    Ok(Export { meta, files })
 }
 
 /// `wanted`, or `wanted` with " 2", " 3", … before the extension.
@@ -130,10 +132,10 @@ impl Export {
         let small = SimpleFileOptions::default().compression_method(CompressionMethod::Deflated);
         // Media is already compressed; storing it is faster and as small.
         let media = SimpleFileOptions::default().compression_method(CompressionMethod::Stored).large_file(true);
-        zip.start_file(PROJECT_FILE, small).map_err(err)?;
-        zip.write_all(self.project.as_bytes())?;
-        zip.start_file(LIBRARY_FILE, small).map_err(err)?;
-        zip.write_all(self.library.as_bytes())?;
+        for (name, bytes) in &self.meta {
+            zip.start_file(name.as_str(), small).map_err(err)?;
+            zip.write_all(bytes)?;
+        }
         let total = self.size().max(1);
         let (mut done, mut missing) = (0u64, Vec::new());
         let mut buf = vec![0u8; 1 << 20];

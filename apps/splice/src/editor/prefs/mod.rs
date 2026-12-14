@@ -84,14 +84,15 @@ impl Editor {
         }
     }
 
-    /// Saves a project that already has a file every few minutes.
+    /// Every few minutes, writes unsaved changes of a saved project to a
+    /// recovery copy in its `Backups/` folder (`project.ron` stays as saved).
     pub fn autosave(&mut self) {
         let every = self.prefs.autosave_minutes;
         if every == 0 || !self.dirty || self.project.path.is_none() || self.last_autosave.elapsed().as_secs() < every as u64 * 60 {
             return;
         }
         self.last_autosave = std::time::Instant::now();
-        self.save(false);
+        self.write_recovery_copy();
     }
 }
 

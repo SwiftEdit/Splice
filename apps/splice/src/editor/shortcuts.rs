@@ -19,6 +19,7 @@ pub enum Shortcut {
     SelectTool,
     BladeTool,
     ToggleSnapping,
+    ToggleMarker,
     Split,
     RippleDelete,
     Delete,
@@ -93,6 +94,9 @@ pub fn handle(e: &mut Editor, ctx: &egui::Context) {
     }
     if pressed(Key::N, none) {
         e.run_shortcut(S::ToggleSnapping);
+    }
+    if pressed(Key::M, none) {
+        e.run_shortcut(S::ToggleMarker);
     }
     if pressed(Key::B, cmd) || pressed(Key::Backslash, cmd) {
         e.run_shortcut(S::Split);
@@ -187,6 +191,10 @@ impl Editor {
             Shortcut::SelectTool => e.tool = Tool::Select,
             Shortcut::BladeTool => e.tool = Tool::Blade,
             Shortcut::ToggleSnapping => e.prefs.snapping = !e.prefs.snapping,
+            Shortcut::ToggleMarker => {
+                let at = e.playhead();
+                e.edit("Marker", |tl| tl.toggle_marker(at));
+            }
             Shortcut::Split => e.split_at_playhead(),
             Shortcut::RippleDelete => e.delete_selection(true),
             Shortcut::Delete => e.delete_selection(false),

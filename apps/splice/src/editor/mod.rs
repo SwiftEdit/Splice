@@ -22,6 +22,7 @@ pub(crate) mod inspector_video;
 pub(crate) mod media_pool;
 mod mixer;
 mod package;
+mod folder;
 pub(crate) mod builtin;
 pub(crate) mod rename;
 pub(crate) mod project_export;
@@ -127,6 +128,8 @@ pub struct Editor {
     /// User preferences; the app saves them when they change.
     pub prefs: crate::prefs::Prefs,
     last_autosave: Instant,
+    /// `project.lock` of the open project folder.
+    lock: Option<splice_core::format::lock::LockGuard>,
 }
 
 impl Editor {
@@ -170,8 +173,12 @@ impl Editor {
             settings_page: 0,
             prefs: settings.prefs.clone(),
             last_autosave: Instant::now(),
+            lock: None,
             project,
         };
+        // Opened from a recovery copy: those changes are not saved yet.
+        editor.dirty = editor.project.path.as_deref().is_some_and(|f| splice_core::format::backups::newer_than_saved(f).is_some());
+        editor.claim_folder();
         for info in editor.project.media.clone() {
             editor.engine.add_media(info.clone(), None);
             editor.assets.prepare(info);
@@ -208,6 +215,7 @@ impl Editor {
         let new_media = self.assets.poll(egui, &mut self.project, &self.engine);
         self.place_pending(&new_media);
         self.poll_builtins();
+        self.claim_folder();
         if let Some(mut d) = self.demo.take() {
             d.tick(self);
             self.demo = Some(d);

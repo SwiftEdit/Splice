@@ -19,6 +19,8 @@ pub const ACCENT: Color32 = Color32::from_rgb(0xff, 0x6a, 0x2b);
 pub const ACCENT_HOT: Color32 = Color32::from_rgb(0xe8, 0x24, 0x6f);
 pub const ACCENT_SOFT: Color32 = Color32::from_rgb(0xff, 0xb3, 0x47);
 pub const PLAYHEAD: Color32 = Color32::from_rgb(0xff, 0x45, 0x3a);
+/// Timeline markers.
+pub const MARKER: Color32 = Color32::from_rgb(0x5a, 0xb0, 0xff);
 pub const SELECT: Color32 = Color32::from_rgb(0xff, 0x9f, 0x2e);
 
 pub const CLIP_VIDEO: Color32 = Color32::from_rgb(0x3d, 0x63, 0x96);

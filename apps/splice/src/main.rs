@@ -7,6 +7,7 @@ mod gx;
 mod layouts;
 mod new_project;
 mod prefs;
+mod ram;
 mod recent;
 mod rollout;
 mod settings;

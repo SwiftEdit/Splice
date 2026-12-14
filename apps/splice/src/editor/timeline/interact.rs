@@ -48,13 +48,14 @@ pub(crate) fn hit_test(e: &Editor, rows: &[Row], g: &Geometry, pos: Pos2) -> Opt
     Some(Hit { clip: clip.id, edge })
 }
 
-/// Snaps `frame` to the closest edit point/playhead within a few pixels.
+/// Snaps `frame` to the closest cut, marker or the playhead within a few pixels.
 pub(crate) fn snap(e: &Editor, frame: i64, exclude: &[ClipId]) -> i64 {
     if !e.prefs.snapping {
         return frame;
     }
     let mut pts = e.project.timeline.snap_points(exclude);
     pts.push(e.engine.playhead());
+    pts.extend(e.project.timeline.markers.iter().map(|m| m.frame));
     let tol = (SNAP_PX / e.tl_view.ppf).ceil() as i64;
     pts.into_iter().filter(|p| (p - frame).abs() <= tol).min_by_key(|p| (p - frame).abs()).unwrap_or(frame)
 }

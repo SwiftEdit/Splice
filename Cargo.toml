@@ -41,6 +41,9 @@ zip = { version = "2", default-features = false, features = ["deflate"] }
 rfd = "0.18"
 image = { version = "0.25", default-features = false, features = ["png"] }
 dirs = "6"
+png = "0.18"
+rusqlite = { version = "0.44", features = ["bundled"] }
+sysinfo = { version = "0.40", default-features = false, features = ["system"] }
 uuid = { version = "1", features = ["v4", "serde"] }
 log = "0.4"
 env_logger = "0.11"

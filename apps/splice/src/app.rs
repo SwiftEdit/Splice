@@ -240,7 +240,11 @@ pub fn load_project(path: &std::path::Path, settings: &mut AppSettings) -> Optio
         Ok(o) => {
             let folder = o.project.path.clone().unwrap_or_default();
             let shown = |p: &std::path::Path| p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-            let note = if o.upgraded_from.is_some() {
+            let note = if o.recovered.is_some() {
+                Some("Splice closed without saving last time. Your unsaved changes were restored; save to keep them.".to_string())
+            } else if let Some(host) = &o.open_elsewhere {
+                Some(format!("This project is also open on “{host}”. Changes saved there and here overwrite each other."))
+            } else if o.upgraded_from.is_some() {
                 settings.forget_recent(path);
                 Some(format!("Upgraded to Splice Project Format v2 in “{}”. The old file was kept.", shown(&folder)))
             } else {
@@ -249,7 +253,11 @@ pub fn load_project(path: &std::path::Path, settings: &mut AppSettings) -> Optio
             Some((o.project, note))
         }
         Err(e) => {
-            rfd::MessageDialog::new().set_title("Splice").set_description(format!("Could not open project:\n{e}")).show();
+            log::error!("could not open {}: {e}", path.display());
+            // On its own thread: a native message box run from inside a
+            // GPUI update would re-enter GPUI and panic.
+            let text = format!("Could not open project:\n{e}");
+            std::thread::spawn(move || rfd::MessageDialog::new().set_title("Splice").set_description(text).show());
             None
         }
     }

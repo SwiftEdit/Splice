@@ -17,7 +17,7 @@ apps/splice-installer  splice-setup (installer), splice-pack (packer); `gx/` = G
 assets/                fonts, brand (logo SVG, .ico, .icns, PNGs)
 scripts/               make-demo-media.sh, package.sh (installer), package-macos.sh (DMG)
 docs/screenshots/      screenshots for the README
-docs/project-format/   Splice Project Format (v2: project folder, RON, ticks); update on format changes
+docs/project-format/   Splice Project Format (v2: project folder, RON + SQLite, ticks); update on format changes
 ```
 
 ## Rules

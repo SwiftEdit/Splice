@@ -35,6 +35,7 @@ const BINDINGS: &[Bind] = &[
     b(&["a"], false, false, Shortcut::SelectTool),
     b(&["b"], false, false, Shortcut::BladeTool),
     b(&["n"], false, false, Shortcut::ToggleSnapping),
+    b(&["m"], false, false, Shortcut::ToggleMarker),
     b(&["b", "\\"], true, false, Shortcut::Split),
     b(&["delete", "backspace"], false, true, Shortcut::RippleDelete),
     b(&["delete", "backspace"], false, false, Shortcut::Delete),

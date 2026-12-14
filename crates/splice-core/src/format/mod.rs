@@ -1,21 +1,30 @@
-//! Splice Project Format v2 (the FADE project layout). A project is a
-//! folder; its name is the project's name:
+//! Splice Project Format v2 (the FADE project layout, split further). A
+//! project is a folder; its name is the project's name:
 //!
 //! ```text
 //! Summer Coast/
-//! ├─ project.ron    settings and timeline (RON, versioned, times in ticks)
-//! ├─ library.ron    media library: files, media info, bins
-//! └─ Media/         copied media, if the project keeps its own files
+//! ├─ project.ron     name, format version, timeline list (RON)
+//! ├─ project.lock    who has it open (removed on close)
+//! ├─ library.db      media library and bins (SQLite)
+//! ├─ Timelines/      one RON file per timeline, times in ticks
+//! ├─ Media/          copied media, if the project keeps its own files
+//! ├─ Backups/        recovery copies of unsaved changes (auto-save)
+//! └─ Cache/          cache.db: filmstrip thumbnails; safe to delete
 //! ```
 //!
 //! Format 1 was the single `.splice` JSON file; opening one upgrades it into
 //! a project folder next to it and leaves the old file as it was. Exported
 //! projects (`.spliceproj2`, see `export`) unpack into a new folder.
-//! Every file is written to a temporary file and renamed over the old one,
-//! so a crash never leaves a half-written file. See `docs/project-format/`.
+//! Every text file is written to a temporary file and renamed over the old
+//! one, and the library is written in one transaction, so a crash never
+//! leaves a half-written file. See `docs/project-format/`.
 
+pub mod backups;
 pub mod document;
 pub mod export;
+pub mod library;
+pub mod lock;
+pub mod marks;
 pub mod ticks;
 mod v1;
 
@@ -26,7 +35,13 @@ pub const FORMAT_VERSION: u32 = 2;
 /// The oldest format this version opens (and upgrades).
 pub const OLDEST_VERSION: u32 = 1;
 pub const PROJECT_FILE: &str = "project.ron";
-pub const LIBRARY_FILE: &str = "library.ron";
+pub const LIBRARY_FILE: &str = "library.db";
+pub const LOCK_FILE: &str = "project.lock";
+pub const TIMELINES_DIR: &str = "Timelines";
+pub const BACKUPS_DIR: &str = "Backups";
+pub const CACHE_DIR: &str = "Cache";
+/// The thumbnail cache inside `Cache/`.
+pub const CACHE_FILE: &str = "cache.db";
 pub use crate::package::MEDIA_DIR;
 /// Format 1: one JSON file.
 pub const LEGACY_EXTENSION: &str = "splice";
@@ -38,6 +53,8 @@ pub enum Error {
     NotAProject,
     /// Written by a newer Splice.
     TooNew(u32),
+    /// Open in another Splice window on this computer.
+    InUse(u32),
     /// The project file or library is damaged.
     Damaged(String),
     Io(std::io::Error),
@@ -48,6 +65,7 @@ impl std::fmt::Display for Error {
         match self {
             Self::NotAProject => write!(f, "not a Splice project"),
             Self::TooNew(v) => write!(f, "made with a newer version of Splice (project format {v})"),
+            Self::InUse(pid) => write!(f, "already open in another Splice window (process {pid})"),
             Self::Damaged(e) => write!(f, "damaged: {e}"),
             Self::Io(e) => write!(f, "{e}"),
         }
@@ -69,6 +87,11 @@ pub struct Opened {
     pub upgraded_from: Option<PathBuf>,
     /// An exported project that was unpacked into `project.path`.
     pub unpacked_from: Option<PathBuf>,
+    /// Splice closed without saving last time: the newest recovery copy was
+    /// opened instead of the saved project (saved when the user saves).
+    pub recovered: Option<std::time::SystemTime>,
+    /// Open on another computer too (the lock names it).
+    pub open_elsewhere: Option<String>,
 }
 
 /// The project folder `path` points at: the folder itself or its
@@ -103,21 +126,42 @@ pub fn open(path: &Path) -> Result<Opened, Error> {
     if has_ext(path, export::EXTENSION) {
         let parent = path.parent().unwrap_or(Path::new("."));
         let folder = export::unpack(path, parent, &|_| {})?;
-        return Ok(Opened { project: document::read(&folder)?, upgraded_from: None, unpacked_from: Some(path.to_path_buf()) });
+        return Ok(Opened { project: document::read(&folder)?, upgraded_from: None, unpacked_from: Some(path.to_path_buf()), recovered: None, open_elsewhere: None });
     }
     if has_ext(path, LEGACY_EXTENSION) {
         let mut project = v1::read(path)?;
         let stem = path.file_stem().map_or_else(|| project.name.clone(), |s| s.to_string_lossy().into_owned());
         let folder = free_folder(path.parent().unwrap_or(Path::new(".")), &stem);
         save(&mut project, &folder)?;
-        return Ok(Opened { project, upgraded_from: Some(path.to_path_buf()), unpacked_from: None });
+        return Ok(Opened { project, upgraded_from: Some(path.to_path_buf()), unpacked_from: None, recovered: None, open_elsewhere: None });
     }
-    Ok(Opened { project: load(path)?, upgraded_from: None, unpacked_from: None })
+    let Some(folder) = folder_of(path) else { return Err(Error::NotAProject) };
+    let mut opened = Opened { project: document::read(&folder)?, upgraded_from: None, unpacked_from: None, recovered: None, open_elsewhere: None };
+    match lock::inspect(&folder) {
+        lock::LockState::Held(info) if info.pid != std::process::id() => return Err(Error::InUse(info.pid)),
+        lock::LockState::Elsewhere(info) => opened.open_elsewhere = Some(info.host),
+        // Closed without releasing the lock: a crash. Unsaved changes?
+        lock::LockState::Stale(_) | lock::LockState::Unreadable => {
+            if let Some(b) = backups::newer_than_saved(&folder) {
+                match std::fs::read_to_string(&b.path).map_err(Error::Io).and_then(|t| document::decode(&t, &folder)) {
+                    Ok(p) => {
+                        opened.project = p;
+                        opened.recovered = Some(b.modified);
+                    }
+                    Err(e) => log::warn!("recovery copy {} unreadable: {e}", b.path.display()),
+                }
+            }
+        }
+        _ => {}
+    }
+    Ok(opened)
 }
 
 /// Writes `project` as a project folder at `folder` and points it there.
 pub fn save(project: &mut Project, folder: &Path) -> Result<(), Error> {
-    std::fs::create_dir_all(folder)?;
+    for dir in [MEDIA_DIR, BACKUPS_DIR, CACHE_DIR, TIMELINES_DIR] {
+        std::fs::create_dir_all(folder.join(dir))?;
+    }
     document::write(project, folder)?;
     project.path = Some(folder.to_path_buf());
     Ok(())

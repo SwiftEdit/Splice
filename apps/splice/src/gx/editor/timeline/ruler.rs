@@ -32,6 +32,10 @@ pub fn paint(v: &EditorView, p: &mut Painter, g: &Geometry) {
             }
             f += minor;
         }
+        for m in &tl.markers {
+            let pts = crate::editor::timeline::ruler::marker_shape(view.x(m.frame as f64, g.ruler.left()), g.ruler.bottom());
+            p.convex_polygon(&pts, theme::MARKER);
+        }
         // Buffer line: green = decoded and ready to play, red = still to decode.
         if e.prefs.cache_line {
             let ready = ruler_ready(e, g, view);

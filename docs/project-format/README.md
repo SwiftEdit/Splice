@@ -6,7 +6,7 @@ A Splice project is a folder (since format 2). Its format version is the
 | Format | What changed |
 |---|---|
 | [1](v1.md) | One `.splice` JSON file, times in timeline frames |
-| [2](v2.md) | Splice Project Format v2: a project folder with `project.ron` and `library.ron`, times in ticks |
+| [2](v2.md) | Splice Project Format v2: a project folder (`project.ron`, `library.db`, `Timelines/`, `Media/`, `Backups/`, `Cache/`), times in ticks |
 
 ## Opening and upgrading
 
@@ -26,7 +26,7 @@ Conversions only ever add or rename; nothing a user made is dropped.
 ## Exported projects
 
 "File > Export Project…" packs a project into one `.spliceproj2` file (a
-zip): `project.ron`, `library.ron` and the media inside the project folder,
+zip): `project.ron`, `library.db`, `Timelines/` and the media inside the project folder,
 plus, by default, media linked from elsewhere (under `Media/`, with the
-packed library pointing there). It is only for moving or archiving a
+packed library pointing there). `Backups/` and `Cache/` are left out. It is only for moving or archiving a
 project; opening one unpacks it into a new project folder next to it.

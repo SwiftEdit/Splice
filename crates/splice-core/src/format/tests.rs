@@ -50,13 +50,21 @@ fn round_trip_in_ticks() {
     std::fs::create_dir_all(media.parent().unwrap()).unwrap();
     std::fs::write(&media, b"wave").unwrap();
     let mut p = sample(media);
+    p.timeline.toggle_marker(30);
     let folder = dir.join("Summer");
     p.save(&folder).unwrap();
+    assert_eq!(Project::load(&folder).unwrap().timeline.markers, p.timeline.markers);
+    assert!(folder.join(super::TIMELINES_DIR).join("1.splicemarks").is_file());
     let text = std::fs::read_to_string(folder.join(PROJECT_FILE)).unwrap();
     assert!(text.starts_with("(\n  version: 2,"), "{text}");
+    assert!(text.contains("\"1.ron\""), "{text}");
     // 31 frames at 29.97 fps in ticks.
-    assert!(text.contains(&ticks::frames_to_ticks(31, FrameRate::new(30000, 1001)).to_string()));
-    assert!(std::fs::read_to_string(folder.join(LIBRARY_FILE)).unwrap().contains("\"Media/a.wav\""));
+    let tl = std::fs::read_to_string(folder.join(super::TIMELINES_DIR).join("1.ron")).unwrap();
+    assert!(tl.contains(&ticks::frames_to_ticks(31, FrameRate::new(30000, 1001)).to_string()));
+    assert_eq!(super::library::read(&folder).unwrap().media[0].path, std::path::Path::new("Media/a.wav"));
+    for d in [super::BACKUPS_DIR, super::CACHE_DIR, MEDIA_DIR] {
+        assert!(folder.join(d).is_dir(), "{d}");
+    }
     same(&p, &Project::load(&folder).unwrap());
     same(&p, &Project::load(&folder.join(PROJECT_FILE)).unwrap());
     let _ = std::fs::remove_dir_all(&dir);
@@ -80,6 +88,64 @@ fn format_1_upgrades_next_to_the_file() {
     same(&p, &Project::load(&dir.join("Summer")).unwrap());
     // A second upgrade doesn't overwrite the first folder.
     assert_eq!(open(&file).unwrap().project.path.as_deref(), Some(dir.join("Summer 2").as_path()));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn crash_opens_the_recovery_copy() {
+    let dir = scratch("crash");
+    let folder = dir.join("P");
+    let mut p = sample(dir.join("x.wav"));
+    p.save(&folder).unwrap();
+    std::thread::sleep(std::time::Duration::from_millis(20));
+    p.name = "Changed".into();
+    super::backups::write(&folder, &super::document::snapshot(&p).unwrap()).unwrap();
+    // A lock left by a process that no longer runs.
+    let stale = super::lock::LockInfo { host: super::lock::host_name(), pid: u32::MAX - 1, process_started: 1, opened: 1, app_version: String::new() };
+    std::fs::write(folder.join(super::LOCK_FILE), crate::config_file::to_string(&stale).unwrap()).unwrap();
+    let o = super::open(&folder).unwrap();
+    assert!(o.recovered.is_some());
+    assert_eq!(o.project.name, "Changed");
+    // Released cleanly: the saved project opens.
+    let _ = std::fs::remove_file(folder.join(super::LOCK_FILE));
+    assert_eq!(super::open(&folder).unwrap().project.name, "Summer");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn held_lock_refuses() {
+    let dir = scratch("held");
+    let folder = dir.join("P");
+    sample(dir.join("x.wav")).save(&folder).unwrap();
+    let mut info = super::lock::LockInfo { host: super::lock::host_name(), pid: 0, process_started: 0, opened: 1, app_version: String::new() };
+    // A running process other than this one: the parent (cargo).
+    let mut sys = sysinfo::System::new().unwrap();
+    sys.refresh_processes(sysinfo::ProcessesToUpdate::All, true);
+    let me = sys.process(sysinfo::Pid::from_u32(std::process::id())).unwrap();
+    let parent = sys.process(me.parent().unwrap()).unwrap();
+    (info.pid, info.process_started) = (parent.pid().as_u32(), parent.start_time());
+    std::fs::write(folder.join(super::LOCK_FILE), crate::config_file::to_string(&info).unwrap()).unwrap();
+    assert!(matches!(super::open(&folder), Err(super::Error::InUse(_))));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn early_format_2_folders_open() {
+    let dir = scratch("early");
+    let folder = dir.join("P");
+    let p = sample(dir.join("x.wav"));
+    // As the first format 2 build wrote it: timeline inline, library.ron.
+    let tl = crate::config_file::to_string(&ticks::to_ticks(&p.timeline)).unwrap();
+    std::fs::create_dir_all(&folder).unwrap();
+    std::fs::write(folder.join(PROJECT_FILE), format!("(\n  version: 2,\n  app: \"0.1.0\",\n  name: \"Early\",\n  timeline: {tl},\n)")).unwrap();
+    std::fs::write(folder.join("library.ron"), "(bins: [\"Master\", \"Footage\"], media: [])").unwrap();
+    let mut q = super::open(&folder).unwrap().project;
+    assert_eq!(q.name, "Early");
+    assert_eq!(q.bins, ["Master", "Footage"]);
+    assert_eq!(q.timeline.clips.len(), p.timeline.clips.len());
+    q.save(&folder).unwrap();
+    assert!(!folder.join("library.ron").exists());
+    assert!(folder.join(LIBRARY_FILE).is_file());
     let _ = std::fs::remove_dir_all(&dir);
 }
 

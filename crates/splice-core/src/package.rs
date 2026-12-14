@@ -124,7 +124,7 @@ mod tests {
             bin: "Master".into(),
         });
         p.save(&tmp).unwrap();
-        assert!(std::fs::read_to_string(tmp.join(crate::format::LIBRARY_FILE)).unwrap().contains("\"Media"));
+        assert_eq!(crate::format::library::read(&tmp).unwrap().media[0].path, Path::new("Media/a.wav"));
         let loaded = Project::load(&tmp).unwrap();
         assert_eq!(loaded.media[0].path, clip);
         let (items, missing) = plan(&loaded, &tmp.join("copy"));

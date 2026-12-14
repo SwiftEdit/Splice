@@ -3,7 +3,7 @@
 use super::settings::{column, group, row, set_prefs, SettingsHost};
 use crate::prefs::{Graphics, Prefs};
 use gpui::{div, prelude::*, px, Entity, SharedString};
-use splice_ui::gp::controls::{combo, drag_value, slider, MenuItem};
+use splice_ui::gp::controls::{combo, slider, MenuItem};
 use splice_ui::gp::widgets::{checkbox, label, label_fit};
 use splice_ui::gp::{fonts, theme};
 
@@ -20,7 +20,7 @@ pub fn show<H: SettingsHost>(v: &H, view: &Entity<H>, page: usize) -> gpui::Div 
             let col = row(col, "Open projects maximized", "The editor fills the screen when a project opens.", check(view, "open-max", p.open_maximized, |p| &mut p.open_maximized));
             let mins = |m: u32| if m == 0 { "Off".to_string() } else { format!("Every {m} min") };
             let items = [0, 1, 2, 5, 10, 15, 30].map(|m| (m, mins(m)));
-            row(col, "Auto-save", "Saves projects that already have a file, to that same file.", choice(view, "autosave", p.autosave_minutes, &items, |p, m| p.autosave_minutes = m))
+            row(col, "Auto-save", "Keeps a recovery copy of unsaved changes in the project's Backups folder.", choice(view, "autosave", p.autosave_minutes, &items, |p, m| p.autosave_minutes = m))
         }
         1 => {
             let col = group(col, "SIZE");
@@ -142,17 +142,19 @@ fn num_slider<H: SettingsHost>(view: &Entity<H>, id: &'static str, value: f32, r
     slider(id, value as f64, range, move |x, w, cx| set_prefs(&view, move |p| set(p, x as f32))(w, cx)).suffix(suffix).decimals(decimals).step(step)
 }
 
-/// egui logarithmic `Slider` for "RAM for decoded frames" (0.25 – 32 GB).
+/// "RAM for decoded frames": common sizes up to 80 % of the installed RAM,
+/// one slider step each (as the egui version).
 fn log_slider<H: SettingsHost>(view: &Entity<H>, gb: f32) -> impl IntoElement {
-    const LO: f64 = 0.25;
-    const HI: f64 = 32.0;
-    let t = ((gb as f64).clamp(LO, HI) / LO).ln() / (HI / LO).ln();
-    let (v1, v2) = (view.clone(), view.clone());
-    let rail = slider("cache-gb", t, 0.0..=1.0, move |t, w, cx| {
-        let gb = ((LO * (HI / LO).powf(t)) * 100.0).round() / 100.0;
-        set_prefs(&v1, move |p| p.cache_gb = gb as f32)(w, cx)
+    let stops = crate::ram::stops();
+    let i = crate::ram::nearest(&stops, gb);
+    let v = view.clone();
+    let list = stops.clone();
+    let rail = slider("cache-gb", i as f64, 0.0..=(stops.len() - 1) as f64, move |x, w, cx| {
+        let gb = list[(x.round() as usize).min(list.len() - 1)];
+        set_prefs(&v, move |p| p.cache_gb = gb)(w, cx)
     })
+    .step(1.0)
     .show_value(false);
-    let value = drag_value("cache-gb-value", gb as f64, LO..=HI, move |x, w, cx| set_prefs(&v2, move |p| p.cache_gb = x as f32)(w, cx)).decimals(2).suffix(" GB").speed(0.01);
-    div().flex().items_center().gap(px(6.0)).child(rail).child(value)
+    let value = label_fit(&crate::ram::label(stops[i]), &fonts::regular(12.0), theme::TEXT);
+    div().flex().items_center().gap(px(6.0)).child(rail).child(div().min_w(px(56.0)).child(value))
 }

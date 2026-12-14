@@ -18,7 +18,7 @@ pub fn show(p: &mut Prefs, engine: Option<&Engine>, ui: &mut Ui, page: usize) {
             row(ui, "Open projects maximized", "The editor fills the screen when a project opens.", |ui| {
                 ui.checkbox(&mut p.open_maximized, "");
             });
-            row(ui, "Auto-save", "Saves projects that already have a file, to that same file.", |ui| {
+            row(ui, "Auto-save", "Keeps a recovery copy of unsaved changes in the project's Backups folder.", |ui| {
                 let label = |m: u32| if m == 0 { "Off".to_string() } else { format!("Every {m} min") };
                 ComboBox::from_id_salt("autosave").selected_text(label(p.autosave_minutes)).show_ui(ui, |ui| {
                     for m in [0, 1, 2, 5, 10, 15, 30] {
@@ -99,7 +99,13 @@ pub fn show(p: &mut Prefs, engine: Option<&Engine>, ui: &mut Ui, page: usize) {
 fn playback(p: &mut Prefs, engine: Option<&Engine>, ui: &mut Ui) {
     group(ui, "MEMORY");
     row(ui, "RAM for decoded frames", "More RAM keeps more frames ready, so jumping around needs less decoding.", |ui| {
-        ui.add(Slider::new(&mut p.cache_gb, 0.25..=32.0).logarithmic(true).suffix(" GB").fixed_decimals(2));
+        // Common sizes, at most 80 % of the installed RAM.
+        let stops = crate::ram::stops();
+        let mut i = crate::ram::nearest(&stops, p.cache_gb);
+        let label = |v: f64, _: std::ops::RangeInclusive<usize>| crate::ram::label(stops[(v as usize).min(stops.len() - 1)]);
+        if ui.add(Slider::new(&mut i, 0..=stops.len() - 1).custom_formatter(label).custom_parser(|_| None)).changed() {
+            p.cache_gb = stops[i];
+        }
     });
     row(ui, "Decode ahead", "How far ahead of the playhead frames are prepared.", |ui| {
         ui.add(Slider::new(&mut p.lookahead_secs, 1.0..=15.0).suffix(" s").fixed_decimals(0));

@@ -21,6 +21,8 @@ pub const ACCENT: Rgba = hex(0xff6a2b);
 pub const ACCENT_HOT: Rgba = hex(0xe8246f);
 pub const ACCENT_SOFT: Rgba = hex(0xffb347);
 pub const PLAYHEAD: Rgba = hex(0xff453a);
+/// Timeline markers.
+pub const MARKER: Rgba = hex(0x5ab0ff);
 pub const SELECT: Rgba = hex(0xff9f2e);
 pub const CLIP_VIDEO: Rgba = hex(0x3d6396);
 pub const CLIP_VIDEO_DARK: Rgba = hex(0x274163);

@@ -3,6 +3,7 @@
 use egui::{ColorImage, TextureHandle, TextureOptions};
 use splice_core::{MediaId, MediaInfo, Project};
 use splice_engine::Engine;
+use splice_media::cache::Cache;
 use splice_media::{AudioBuffer, Filmstrip, VideoFrame, Waveform};
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -46,6 +47,8 @@ impl MediaAssets {
 enum Event {
     Probed(MediaInfo, String),
     Failed(PathBuf, String),
+    /// A cached waveform, before the audio is decoded.
+    Wave(MediaId, Arc<Waveform>),
     Audio(MediaId, Arc<AudioBuffer>, Arc<Waveform>),
     Strip(MediaId, Filmstrip),
     Done,
@@ -53,7 +56,7 @@ enum Event {
 
 enum Job {
     Import(PathBuf, String),
-    Prepare(MediaInfo),
+    Prepare(MediaInfo, Option<Cache>),
 }
 
 pub struct Assets {
@@ -62,6 +65,8 @@ pub struct Assets {
     events: Receiver<Event>,
     pending: usize,
     pub errors: Vec<String>,
+    /// The project's `Cache/` (none before the first save).
+    pub cache: Option<Cache>,
 }
 
 impl Assets {
@@ -83,7 +88,7 @@ impl Assets {
                 })
                 .expect("import thread");
         }
-        Self { map: HashMap::new(), jobs: job_tx, events: ev_rx, pending: 0, errors: Vec::new() }
+        Self { map: HashMap::new(), jobs: job_tx, events: ev_rx, pending: 0, errors: Vec::new(), cache: None }
     }
 
     pub fn import_file(&mut self, path: PathBuf, bin: &str) {
@@ -94,7 +99,7 @@ impl Assets {
     pub fn prepare(&mut self, info: MediaInfo) {
         self.pending += 1;
         self.map.entry(info.id).or_default();
-        let _ = self.jobs.send(Job::Prepare(info));
+        let _ = self.jobs.send(Job::Prepare(info, self.cache.clone()));
     }
 
     pub fn busy(&self) -> bool {
@@ -126,6 +131,9 @@ impl Assets {
                 Event::Failed(path, err) => {
                     self.pending -= 1;
                     self.errors.push(format!("{}: {err}", path.display()));
+                }
+                Event::Wave(id, wave) => {
+                    self.map.entry(id).or_default().waveform = Some(wave);
                 }
                 Event::Audio(id, buf, wave) => {
                     if let Some(info) = project.media(id) {
@@ -169,19 +177,39 @@ fn run(job: Job, tx: &Sender<Event>) {
                 let _ = tx.send(Event::Failed(path, e.to_string()));
             }
         },
-        Job::Prepare(info) => {
+        Job::Prepare(info, cache) => {
+            let id = info.id.0;
+            // Cached work first, so thumbnails and waveforms show at once.
+            let cached_strip = info.has_video().then(|| cache.as_ref()?.filmstrip(id, &info.path)).flatten();
+            let have_strip = cached_strip.is_some();
+            if let Some(strip) = cached_strip {
+                let _ = tx.send(Event::Strip(info.id, strip));
+            }
+            let cached_wave = info.has_audio().then(|| cache.as_ref()?.waveform(id, &info.path)).flatten().map(Arc::new);
+            if let Some(w) = &cached_wave {
+                let _ = tx.send(Event::Wave(info.id, w.clone()));
+            }
             if info.has_audio() {
                 let channels = info.audio_layout().channels();
                 if let Ok(buf) = splice_media::decode_audio(&info.path, channels) {
-                    let wave = Waveform::from_audio(&buf);
-                    let _ = tx.send(Event::Audio(info.id, Arc::new(buf), Arc::new(wave)));
+                    let wave = cached_wave.unwrap_or_else(|| {
+                        let w = Waveform::from_audio(&buf);
+                        if let Some(c) = &cache {
+                            c.store_waveform(id, &info.path, &w);
+                        }
+                        Arc::new(w)
+                    });
+                    let _ = tx.send(Event::Audio(info.id, Arc::new(buf), wave));
                 }
             }
-            if info.has_video() {
+            if info.has_video() && !have_strip {
                 let still = info.kind == splice_core::MediaKind::Image;
                 let count = if still { 1 } else { ((info.duration / 1.0).ceil() as usize).clamp(1, 60) };
                 let (w, h) = splice_media::proxy_size(info.width, info.height, STRIP_SIZE);
                 if let Ok(strip) = splice_media::extract_filmstrip(&info.path, info.duration, still, count, (w, h)) {
+                    if let Some(c) = &cache {
+                        c.store_filmstrip(id, &info.path, &strip);
+                    }
                     let _ = tx.send(Event::Strip(info.id, strip));
                 }
             }

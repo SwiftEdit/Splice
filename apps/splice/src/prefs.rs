@@ -99,7 +99,7 @@ impl Prefs {
     /// Engine settings for a project that is being opened.
     pub fn engine(&self) -> splice_engine::EngineSettings {
         let mut s = splice_engine::EngineSettings {
-            cache_bytes: (self.cache_gb.max(0.25) * (1u64 << 30) as f32) as usize,
+            cache_bytes: (crate::ram::clamp(self.cache_gb) * (1u64 << 30) as f32) as usize,
             lookahead_secs: self.lookahead_secs as f64,
             ..Default::default()
         };

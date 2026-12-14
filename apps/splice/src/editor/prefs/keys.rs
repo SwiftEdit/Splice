@@ -25,6 +25,7 @@ pub fn groups() -> Vec<(&'static str, Vec<(String, &'static str)>)> {
                 ("A".into(), "Select tool"),
                 ("B".into(), "Blade tool"),
                 ("N".into(), "Snapping on / off"),
+                ("M".into(), "Add or remove a marker at the playhead"),
                 (c("B"), "Split at the playhead"),
                 ("Delete".into(), "Delete selected clips"),
                 ("Shift+Delete".into(), "Ripple delete (close the gap)"),
