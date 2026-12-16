@@ -1,0 +1,31 @@
+[package]
+name = "splice-deps"
+version.workspace = true
+edition.workspace = true
+description = "Dynamic builds only: every third-party crate of Splice in one library, so the Splice libraries share them"
+
+[lib]
+crate-type = ["dylib"]
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+ron.workspace = true
+zip.workspace = true
+sysinfo.workspace = true
+log.workspace = true
+cpal.workspace = true
+arc-swap.workspace = true
+parking_lot.workspace = true
+png.workspace = true
+egui.workspace = true
+eframe.workspace = true
+gpui.workspace = true
+gpui_platform.workspace = true
+resvg = "0.50"
+image.workspace = true
+unicode-segmentation = "1"
+rfd.workspace = true
+dirs.workspace = true
+uuid.workspace = true
+env_logger.workspace = true

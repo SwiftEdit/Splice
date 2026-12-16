@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Builds Splice in release mode and produces the single-file installer
 #   dist/Splice-Setup-<version>-<os>[.exe]
+# The editor is installed as splice[.exe] + its dynamic libraries +
+# base.d89pak; the installer itself stays one file (all of it is its payload).
 #
 # Options (environment variables):
 #   FFMPEG_BIN_DIR=<dir>   bundle ffmpeg + ffprobe from this folder (recommended
@@ -14,11 +16,14 @@ case "$(uname -s)" in
   Darwin) OS=macos ;;
 esac
 
-cargo build --release -p splice -p splice-installer
+# Editor: split into dynamic libraries (see build-dynamic.sh).
+scripts/build-dynamic.sh
+# Installer: one static executable; the payload goes inside it.
+cargo build --release -p splice-installer
 
 STAGE=target/package/payload
 rm -rf target/package && mkdir -p "$STAGE/licenses" dist
-cp "target/release/splice$EXT" "$STAGE/"
+cp target/dynamic/stage/* "$STAGE/"
 cp assets/brand/splice-256.png "$STAGE/splice.png"
 cp assets/brand/splice.ico "$STAGE/"
 cp licenses/* "$STAGE/licenses/"

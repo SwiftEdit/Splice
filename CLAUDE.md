@@ -12,10 +12,14 @@ crates/splice-media    FFmpeg/ffprobe as a subprocess (probe, decode, waveform, 
 crates/splice-engine   playback: frame cache, prefetch, mixer, cpal output
 crates/splice-fx       video effects, colour, looks (CPU, same code for viewer and render)
 crates/splice-ui       theme, fonts, icons, logo (shared); `gp/` = the GPUI kit
-apps/splice            editor app (splash → start window → editor); `gx/` = GPUI frontend
+crates/splice-db       the only crate that links SQLite (small non-generic API)
+crates/splice-assets   built-in assets (fonts, logo) from base.d89pak; `splice-cook` builds the pak
+crates/d89_formats     `.d89pak` format, copied from gmrze's Divided '89 (pak only, + from_bytes)
+crates/splice-deps     dynamic builds only: all third-party crates in one library
+apps/splice            editor library `splice_app` + thin `splice` exe; `gx/` = GPUI frontend
 apps/splice-installer  splice-setup (installer), splice-pack (packer); `gx/` = GPUI frontend (`SPLICE_GRAPHICS=egui` for egui)
 assets/                fonts, brand (logo SVG, .ico, .icns, PNGs)
-scripts/               make-demo-media.sh, package.sh (installer), package-macos.sh (DMG)
+scripts/               make-demo-media.sh, build-dynamic.sh, package.sh (installer), package-macos.sh (DMG)
 docs/screenshots/      screenshots for the README
 docs/project-format/   Splice Project Format (v2: project folder, RON + SQLite, ticks); update on format changes
 ```
@@ -30,6 +34,17 @@ docs/project-format/   Splice Project Format (v2: project folder, RON + SQLite, 
 - Keep modules small and focused (one topic per file, ~150 lines as a guideline).
 - UI texts in English, short and meaningful, no marketing phrases, no
   features that don't exist.
+- Release builds of the editor are split into dynamic libraries
+  (`scripts/build-dynamic.sh`, feature `splice/dynamic`): one per crate,
+  plus `splice_deps` (third-party) and Rust's std library. Rules: a new
+  library crate gets `crate-type = ["rlib", "dylib"]`, a `dynamic` feature
+  and `#[cfg(feature = "dynamic")] use splice_deps as _;`; a new
+  third-party crate goes into `splice-deps` too (else two libraries link it
+  and the build fails). SQLite only through `splice-db`. The libraries only
+  work with each other from the same build: always ship the whole set.
+  The installer stays one static executable (everything else is its payload).
+- Built-in assets come from `base.d89pak` next to the exe (`splice_assets::require`),
+  never `include_bytes!`; logical path = path below `assets/`.
 - Logo: flat colors, no gradients (`assets/brand/splice-logo.svg`); after
   changes run `cargo run -p splice-ui --example export_icons -- assets/brand`.
 
@@ -37,7 +52,8 @@ docs/project-format/   Splice Project Format (v2: project folder, RON + SQLite, 
 ```bash
 cargo run --release -p splice
 cargo test --workspace
-scripts/package.sh              # installer → dist/
+scripts/build-dynamic.sh        # split editor → target/dynamic/stage/
+scripts/package.sh              # one-file installer → dist/
 ```
 Screenshots: `SPLICE_AUTOPILOT=<dir> SPLICE_DEMO_MEDIA=<dir>` (editor) and
 `SPLICE_INSTALLER_AUTOPILOT=<dir>` (installer, always the egui version) produce PNGs automatically.

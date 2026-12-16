@@ -1,0 +1,16 @@
+[package]
+name = "splice-db"
+version.workspace = true
+edition.workspace = true
+description = "SQLite for Splice: the only crate that links SQLite (its own library in dynamic builds)"
+
+[lib]
+crate-type = ["rlib", "dylib"]
+
+[features]
+# Dynamic build: take third-party crates from splice-deps (scripts/build-dynamic.sh).
+dynamic = ["dep:splice-deps"]
+
+[dependencies]
+splice-deps = { workspace = true, optional = true }
+rusqlite.workspace = true

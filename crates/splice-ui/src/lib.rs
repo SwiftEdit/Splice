@@ -1,5 +1,8 @@
 //! Look & feel shared by the Splice editor and the Splice installer.
 
+#[cfg(feature = "dynamic")]
+use splice_deps as _;
+
 pub mod brand;
 pub mod fonts;
 pub mod gp;

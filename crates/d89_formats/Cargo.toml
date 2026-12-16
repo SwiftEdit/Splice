@@ -1,0 +1,19 @@
+[package]
+name = "d89_formats"
+description = "`.d89pak` archives (content-defined chunks, zstd), from gmrze's Divided '89 (d89_formats, pak only)."
+version.workspace = true
+edition = "2024"
+
+[lib]
+crate-type = ["rlib", "dylib"]
+
+[features]
+# Dynamic build: take third-party crates from splice-deps (scripts/build-dynamic.sh).
+dynamic = ["dep:splice-deps"]
+
+[dependencies]
+splice-deps = { workspace = true, optional = true }
+zstd = "0.14.3"
+xxhash-rust = { version = "0.8", features = ["xxh3"] }
+fastcdc = "5"
+thiserror = "2"

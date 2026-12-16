@@ -15,6 +15,7 @@ path = "src/bin/pack.rs"
 [dependencies]
 splice-ui.workspace = true
 splice-core.workspace = true
+splice-assets.workspace = true
 eframe.workspace = true
 egui.workspace = true
 gpui.workspace = true

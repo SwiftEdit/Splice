@@ -4,16 +4,27 @@ version.workspace = true
 edition.workspace = true
 description = "Splice, video editor by SwiftEdit"
 
+[lib]
+name = "splice_app"
+path = "src/lib.rs"
+crate-type = ["rlib", "dylib"]
+
 [[bin]]
 name = "splice"
 path = "src/main.rs"
 
+[features]
+# Dynamic build: take third-party crates from splice-deps (scripts/build-dynamic.sh).
+dynamic = ["dep:splice-deps", "splice-core/dynamic", "splice-media/dynamic", "splice-engine/dynamic", "splice-ui/dynamic", "splice-fx/dynamic", "splice-assets/dynamic", "splice-db/dynamic"]
+
 [dependencies]
+splice-deps = { workspace = true, optional = true }
 splice-core.workspace = true
 splice-media.workspace = true
 splice-engine.workspace = true
 splice-ui.workspace = true
 splice-fx.workspace = true
+splice-assets.workspace = true
 parking_lot.workspace = true
 eframe.workspace = true
 egui.workspace = true
@@ -28,7 +39,7 @@ uuid.workspace = true
 log.workspace = true
 env_logger.workspace = true
 cpal.workspace = true
-rusqlite.workspace = true
+splice-db.workspace = true
 sysinfo.workspace = true
 
 [build-dependencies]

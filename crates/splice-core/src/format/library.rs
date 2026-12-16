@@ -5,7 +5,7 @@
 
 use super::{Error, LIBRARY_FILE};
 use crate::MediaInfo;
-use rusqlite::{params, Connection};
+use splice_db::{Db, Value};
 use serde::Deserialize;
 use std::path::Path;
 
@@ -37,40 +37,44 @@ pub struct Library {
     pub media: Vec<MediaInfo>,
 }
 
-fn sql(e: rusqlite::Error) -> Error {
+fn sql(e: splice_db::Error) -> Error {
     Error::Damaged(format!("{LIBRARY_FILE}: {e}"))
 }
 
-fn open(folder: &Path) -> Result<Connection, Error> {
-    let c = Connection::open(folder.join(LIBRARY_FILE)).map_err(sql)?;
-    let v: i32 = c.query_row("PRAGMA user_version", [], |r| r.get(0)).map_err(sql)?;
-    if v > SCHEMA_VERSION {
+fn open(folder: &Path) -> Result<Db, Error> {
+    let c = Db::open(&folder.join(LIBRARY_FILE)).map_err(sql)?;
+    let v = c.query_row("PRAGMA user_version", &[]).map_err(sql)?.and_then(|r| r.first().and_then(Value::int)).unwrap_or(0);
+    if v > SCHEMA_VERSION as i64 {
         return Err(Error::Damaged(format!("{LIBRARY_FILE} is from a newer version of Splice")));
     }
-    c.execute_batch(SCHEMA).map_err(sql)?;
-    c.pragma_update(None, "user_version", SCHEMA_VERSION).map_err(sql)?;
+    c.batch(SCHEMA).map_err(sql)?;
+    c.batch(&format!("PRAGMA user_version = {SCHEMA_VERSION}")).map_err(sql)?;
     Ok(c)
 }
 
 /// Replaces the library in `folder` (one transaction: all or nothing).
 pub fn write(folder: &Path, lib: &Library) -> Result<(), Error> {
-    let mut c = open(folder)?;
-    let t = c.transaction().map_err(sql)?;
-    t.execute_batch("DELETE FROM bins; DELETE FROM media;").map_err(sql)?;
-    for (i, b) in lib.bins.iter().enumerate() {
-        t.execute("INSERT OR IGNORE INTO bins (position, name) VALUES (?1, ?2)", params![i as i64, b]).map_err(sql)?;
-    }
+    let c = open(folder)?;
+    let mut infos = Vec::with_capacity(lib.media.len());
     for m in &lib.media {
-        let info = crate::config_file::to_string(m).map_err(Error::Io)?;
-        let path = m.path.to_string_lossy();
-        let managed = path.starts_with(&format!("{}/", super::MEDIA_DIR));
-        t.execute(
-            "INSERT OR REPLACE INTO media (id, path, managed, name, kind, bin, info) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
-            params![m.id.0 as i64, path, managed, m.name, format!("{:?}", m.kind), m.bin, info],
-        )
-        .map_err(sql)?;
+        infos.push(crate::config_file::to_string(m).map_err(Error::Io)?);
     }
-    t.commit().map_err(sql)?;
+    c.transaction(|t| {
+        t.batch("DELETE FROM bins; DELETE FROM media;")?;
+        for (i, b) in lib.bins.iter().enumerate() {
+            t.execute("INSERT OR IGNORE INTO bins (position, name) VALUES (?1, ?2)", &[(i as i64).into(), b.as_str().into()])?;
+        }
+        for (m, info) in lib.media.iter().zip(infos) {
+            let path = m.path.to_string_lossy().into_owned();
+            let managed = path.starts_with(&format!("{}/", super::MEDIA_DIR));
+            t.execute(
+                "INSERT OR REPLACE INTO media (id, path, managed, name, kind, bin, info) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+                &[(m.id.0 as i64).into(), path.into(), managed.into(), m.name.as_str().into(), format!("{:?}", m.kind).into(), m.bin.as_str().into(), info.into()],
+            )?;
+        }
+        Ok(())
+    })
+    .map_err(sql)?;
     // The early format 2 library is replaced.
     let _ = std::fs::remove_file(folder.join(OLD_LIBRARY_FILE));
     Ok(())
@@ -85,16 +89,12 @@ pub fn read(folder: &Path) -> Result<Library, Error> {
         };
     }
     let c = open(folder)?;
-    let bins = c
-        .prepare("SELECT name FROM bins ORDER BY position")
-        .and_then(|mut s| s.query_map([], |r| r.get::<_, String>(0))?.collect::<Result<Vec<_>, _>>())
-        .map_err(sql)?;
-    let rows = c
-        .prepare("SELECT path, info FROM media ORDER BY id")
-        .and_then(|mut s| s.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))?.collect::<Result<Vec<_>, _>>())
-        .map_err(sql)?;
+    let text = |v: &Value| v.text().map(str::to_string).ok_or_else(|| Error::Damaged(format!("{LIBRARY_FILE}: text expected")));
+    let bins = c.query("SELECT name FROM bins ORDER BY position", &[]).map_err(sql)?.iter().map(|r| text(&r[0])).collect::<Result<Vec<_>, _>>()?;
+    let rows = c.query("SELECT path, info FROM media ORDER BY id", &[]).map_err(sql)?;
     let mut media = Vec::with_capacity(rows.len());
-    for (path, info) in rows {
+    for r in rows {
+        let (path, info) = (text(&r[0])?, text(&r[1])?);
         let mut m: MediaInfo = ron::from_str(&info).map_err(|e| Error::Damaged(format!("{LIBRARY_FILE}: {e}")))?;
         m.path = path.into();
         media.push(m);

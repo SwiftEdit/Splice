@@ -4,6 +4,9 @@
 //! keeps the editor 100 % Rust with no C build dependencies, supports every
 //! codec FFmpeg knows, and isolates crashes in broken files from the editor.
 
+#[cfg(feature = "dynamic")]
+use splice_deps as _;
+
 pub mod audio;
 pub mod cache;
 pub mod ffmpeg;

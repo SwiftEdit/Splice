@@ -4,6 +4,9 @@
 //! the preview matches the export. Sizes are percent of the picture height,
 //! which keeps small preview frames and full-size render frames alike.
 
+#[cfg(feature = "dynamic")]
+use splice_deps as _;
+
 pub mod blur;
 pub mod buf;
 pub mod color;

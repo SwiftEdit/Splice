@@ -10,6 +10,16 @@ Splice is written in Rust. It links the following open-source crates
   crossbeam-channel, arc-swap,
   parking_lot, serde, serde_json,
   image, rfd, dirs, log .......... MIT OR Apache-2.0
+  rusqlite ....................... MIT
+  zstd (zstd-rs) ................. MIT; Zstandard library: BSD-3-Clause
+  xxhash-rust .................... BSL-1.0
+  fastcdc ........................ MIT
+  Rust standard library
+  (libstd / std-*.dll) ........... MIT OR Apache-2.0
+
+SQLite
+------
+SQLite (https://sqlite.org), built into splice_db, is in the public domain.
 
 The full license list of all crates can be produced with
 `cargo about` or `cargo license` from the source tree.

@@ -4,7 +4,15 @@ version.workspace = true
 edition.workspace = true
 description = "Splice playback engine: frame cache, background prefetch, surround mixer, audio output"
 
+[lib]
+crate-type = ["rlib", "dylib"]
+
+[features]
+# Dynamic build: take third-party crates from splice-deps (scripts/build-dynamic.sh).
+dynamic = ["dep:splice-deps", "splice-core/dynamic", "splice-media/dynamic"]
+
 [dependencies]
+splice-deps = { workspace = true, optional = true }
 splice-core.workspace = true
 splice-media.workspace = true
 cpal.workspace = true

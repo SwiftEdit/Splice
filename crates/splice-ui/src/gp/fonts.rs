@@ -4,10 +4,7 @@
 use gpui::{font, App, Font, FontFallbacks, FontWeight};
 use std::borrow::Cow;
 
-const UI_REGULAR: &[u8] = include_bytes!("../../../../assets/fonts/InstrumentSans-Regular.ttf");
-const UI_SEMIBOLD: &[u8] = include_bytes!("../../../../assets/fonts/InstrumentSans-SemiBold.ttf");
-const MONO: &[u8] = include_bytes!("../../../../assets/fonts/RedHatMono-Medium.ttf");
-const ICONS: &[u8] = include_bytes!("../../../../assets/fonts/TablerIcons-Subset.ttf");
+use splice_assets::{require, ICONS, MONO, UI_REGULAR, UI_SEMIBOLD};
 
 pub const UI: &str = "Instrument Sans";
 pub const MONO_FAMILY: &str = "Red Hat Mono";
@@ -15,7 +12,7 @@ pub const ICON_FAMILY: &str = "tabler-icons";
 
 /// Registers the bundled fonts. Call once at start-up.
 pub fn install(cx: &mut App) {
-    let fonts = [UI_REGULAR, UI_SEMIBOLD, MONO, ICONS].map(Cow::Borrowed).to_vec();
+    let fonts = [UI_REGULAR, UI_SEMIBOLD, MONO, ICONS].map(|p| Cow::Borrowed(require(p))).to_vec();
     if let Err(e) = cx.text_system().add_fonts(fonts) {
         log::warn!("could not load fonts: {e}");
     }

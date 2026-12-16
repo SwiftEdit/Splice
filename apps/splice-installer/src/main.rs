@@ -20,7 +20,26 @@ mod walk;
 
 pub const SIZE: [f32; 2] = [880.0, 560.0];
 
+/// The installer is one file: its fonts and logo come from the
+/// `base.d89pak` inside its own payload (installed copies find it next to
+/// the executable instead).
+fn mount_assets() {
+    use std::io::Read;
+    let Some(payload) = payload::Payload::locate() else { return };
+    let Some(e) = payload.entries.iter().find(|e| e.rel == splice_assets::PAK_NAME) else { return };
+    let mut data = Vec::with_capacity(e.size as usize);
+    match payload.open(e).and_then(|mut r| r.read_to_end(&mut data)) {
+        Ok(_) => {
+            if let Err(err) = splice_assets::mount_bytes(data) {
+                eprintln!("{}: {err}", splice_assets::PAK_NAME);
+            }
+        }
+        Err(err) => eprintln!("{}: {err}", splice_assets::PAK_NAME),
+    }
+}
+
 fn main() -> eframe::Result {
+    mount_assets();
     if std::env::args().any(|a| a == "--uninstall") {
         uninstall::run();
         return Ok(());

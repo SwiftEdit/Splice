@@ -1,14 +1,14 @@
 //! `cache.db` (SQLite): which version of which source file each cache entry
 //! was made from (path, size, change time).
 
-use rusqlite::{params, Connection, OptionalExtension};
+use splice_db::{Db, Value};
 use std::path::Path;
 
-fn open(dir: &Path) -> Option<Connection> {
+fn open(dir: &Path) -> Option<Db> {
     std::fs::create_dir_all(dir).ok()?;
-    let c = Connection::open(dir.join(super::INDEX_FILE)).ok()?;
+    let c = Db::open(&dir.join(super::INDEX_FILE)).ok()?;
     c.busy_timeout(std::time::Duration::from_secs(2)).ok()?;
-    c.execute_batch(
+    c.batch(
         "CREATE TABLE IF NOT EXISTS entries (
            kind     TEXT    NOT NULL,   -- strip | peaks
            media    INTEGER NOT NULL,
@@ -33,12 +33,13 @@ fn stamp(source: &Path) -> Option<(i64, i64)> {
 
 pub fn is_fresh(dir: &Path, kind: &str, media: u64, source: &Path) -> bool {
     let (Some(c), Some(now)) = (open(dir), stamp(source)) else { return false };
-    let row: Option<(String, i64, i64)> = c
-        .query_row("SELECT source, size, modified FROM entries WHERE kind = ?1 AND media = ?2", params![kind, media as i64], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
-        .optional()
-        .ok()
-        .flatten();
-    row.is_some_and(|(s, size, modified)| Path::new(&s) == source && (size, modified) == now)
+    let Ok(Some(row)) = c.query_row("SELECT source, size, modified FROM entries WHERE kind = ?1 AND media = ?2", &[kind.into(), (media as i64).into()]) else {
+        return false;
+    };
+    match (row[0].text(), row[1].int(), row[2].int()) {
+        (Some(s), Some(size), Some(modified)) => Path::new(s) == source && (size, modified) == now,
+        _ => false,
+    }
 }
 
 pub fn record(dir: &Path, kind: &str, media: u64, source: &Path) {
@@ -46,6 +47,6 @@ pub fn record(dir: &Path, kind: &str, media: u64, source: &Path) {
     let made = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64);
     let _ = c.execute(
         "INSERT OR REPLACE INTO entries (kind, media, source, size, modified, made) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
-        params![kind, media as i64, source.to_string_lossy(), size, modified, made],
+        &[kind.into(), (media as i64).into(), Value::from(source.to_string_lossy().into_owned()), size.into(), modified.into(), made.into()],
     );
 }

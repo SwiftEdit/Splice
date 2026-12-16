@@ -4,5 +4,13 @@ version.workspace = true
 edition.workspace = true
 description = "Splice video effects: colour, looks, blur, distort, stylize, keying (CPU, shared by viewer and render)"
 
+[lib]
+crate-type = ["rlib", "dylib"]
+
+[features]
+# Dynamic build: take third-party crates from splice-deps (scripts/build-dynamic.sh).
+dynamic = ["dep:splice-deps", "splice-core/dynamic"]
+
 [dependencies]
+splice-deps = { workspace = true, optional = true }
 splice-core.workspace = true

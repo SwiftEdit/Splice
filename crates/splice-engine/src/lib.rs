@@ -17,6 +17,9 @@
 //!   playhead never stutters or clicks. Video never blocks: if a frame is
 //!   late the viewer keeps the nearest decoded frame instead of freezing.
 
+#[cfg(feature = "dynamic")]
+use splice_deps as _;
+
 mod cache;
 mod clock;
 mod engine;

@@ -1,0 +1,21 @@
+[package]
+name = "splice-assets"
+version.workspace = true
+edition.workspace = true
+description = "Built-in assets of Splice (fonts, logo) from base.d89pak"
+
+[lib]
+crate-type = ["rlib", "dylib"]
+
+[[bin]]
+name = "splice-cook"
+path = "src/bin/cook.rs"
+
+[features]
+# Dynamic build: take third-party crates from splice-deps (scripts/build-dynamic.sh).
+dynamic = ["dep:splice-deps", "d89_formats/dynamic"]
+
+[dependencies]
+splice-deps = { workspace = true, optional = true }
+d89_formats.workspace = true
+log.workspace = true

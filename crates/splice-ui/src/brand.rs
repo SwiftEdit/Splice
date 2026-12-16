@@ -3,7 +3,6 @@
 use crate::{fonts, theme};
 use egui::{Align2, Color32, ColorImage, Painter, Pos2, TextureHandle, TextureOptions};
 
-pub const LOGO_SVG: &[u8] = include_bytes!("../../../assets/brand/splice-logo.svg");
 pub const PRODUCT: &str = "Splice";
 pub const VENDOR: &str = "SwiftEdit";
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
@@ -21,7 +20,7 @@ pub fn version_label() -> String {
 /// Rasterises the logo to a square RGBA image.
 pub fn logo_image(size: u32) -> ColorImage {
     let opts = resvg::usvg::Options::default();
-    let tree = resvg::usvg::Tree::from_data(LOGO_SVG, &opts).expect("valid logo svg");
+    let tree = resvg::usvg::Tree::from_data(splice_assets::require(splice_assets::LOGO_SVG), &opts).expect("valid logo svg");
     let mut pixmap = resvg::tiny_skia::Pixmap::new(size, size).expect("pixmap");
     let scale = size as f32 / tree.size().width();
     resvg::render(&tree, resvg::tiny_skia::Transform::from_scale(scale, scale), &mut pixmap.as_mut());

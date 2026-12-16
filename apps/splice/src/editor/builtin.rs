@@ -12,7 +12,6 @@ use std::thread::JoinHandle;
 /// bins; Master leaves it out).
 pub const BIN: &str = "Built-in";
 
-const FONT: &[u8] = include_bytes!("../../../../assets/fonts/InstrumentSans-SemiBold.ttf");
 
 /// What gets generated: file name, FFmpeg source, filters, output options.
 struct Entry {
@@ -36,13 +35,13 @@ const ENTRIES: &[Entry] = &[
     Entry { file: "Transparent.png", source: |s| format!("color=c=black@0.0:s={s},format=rgba"), filters: None, output: STILL },
     Entry {
         file: "Gradient Dark.png",
-        source: |s| format!("gradients=s={s}:c0=0x141414:c1=0x464646:x0=0:y0=0:x1=0:y1=10000:speed=0"),
+        source: |s| format!("gradients=s={s}:c0=0x141414:c1=0x464646:x0=0:y0=0:x1=0:y1=10000"),
         filters: None,
         output: STILL,
     },
     Entry {
         file: "Gradient Warm.png",
-        source: |s| format!("gradients=s={s}:c0=0xFFE11A:c1=0xF2555A:x0=0:y0=0:x1=10000:y1=10000:speed=0"),
+        source: |s| format!("gradients=s={s}:c0=0xFFE11A:c1=0xF2555A:x0=0:y0=0:x1=10000:y1=10000"),
         filters: None,
         output: STILL,
     },
@@ -83,7 +82,7 @@ fn render_all(dir: &Path, width: u32, height: u32) -> Vec<PathBuf> {
     }
     let font = dir.join("InstrumentSans-SemiBold.ttf");
     if !font.exists() {
-        let _ = std::fs::write(&font, FONT);
+        let _ = std::fs::write(&font, splice_assets::require(splice_assets::UI_SEMIBOLD));
     }
     let size = format!("{width}x{height}");
     let mut out = Vec::new();

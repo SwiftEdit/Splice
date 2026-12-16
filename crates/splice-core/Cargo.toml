@@ -4,11 +4,19 @@ version.workspace = true
 edition.workspace = true
 description = "Splice timeline data model: tracks, clips, edits, surround layouts"
 
+[lib]
+crate-type = ["rlib", "dylib"]
+
+[features]
+# Dynamic build: take third-party crates from splice-deps (scripts/build-dynamic.sh).
+dynamic = ["dep:splice-deps", "splice-db/dynamic"]
+
 [dependencies]
+splice-deps = { workspace = true, optional = true }
 serde.workspace = true
 serde_json.workspace = true
 ron.workspace = true
 zip.workspace = true
-rusqlite.workspace = true
+splice-db.workspace = true
 sysinfo.workspace = true
 log.workspace = true

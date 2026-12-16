@@ -4,7 +4,6 @@
 use std::path::PathBuf;
 use std::process::Command;
 
-const FONT: &[u8] = include_bytes!("../../../../assets/fonts/InstrumentSans-SemiBold.ttf");
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Generator {
@@ -42,7 +41,7 @@ pub fn render(kind: Generator, text: &str, width: u32, height: u32) -> Option<Pa
     let dir = out_dir();
     let font = dir.join("InstrumentSans-SemiBold.ttf");
     if !font.exists() {
-        std::fs::write(&font, FONT).ok()?;
+        std::fs::write(&font, splice_assets::require(splice_assets::UI_SEMIBOLD)).ok()?;
     }
     let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).ok()?.as_millis();
     let out = dir.join(format!("Splice_{}_{stamp}.png", kind.name().replace(' ', "_")));

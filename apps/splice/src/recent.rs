@@ -3,7 +3,7 @@
 //! from older versions (the `recent` list in settings) move in once.
 
 use crate::settings::RecentProject;
-use rusqlite::{params, Connection};
+use splice_db::{Db, Value};
 use std::path::{Path, PathBuf};
 
 /// How many projects the start window lists.
@@ -16,7 +16,7 @@ pub fn db() -> std::sync::MutexGuard<'static, RecentDb> {
 }
 
 pub struct RecentDb {
-    conn: Option<Connection>,
+    conn: Option<Db>,
 }
 
 fn now() -> u64 {
@@ -27,9 +27,9 @@ impl RecentDb {
     /// Opens (or creates) the database in `dir`. Without it, recent
     /// projects are simply not remembered.
     pub fn open(dir: &Path) -> Self {
-        let conn = std::fs::create_dir_all(dir).ok().and_then(|_| Connection::open(dir.join("recent.db")).ok());
+        let conn = std::fs::create_dir_all(dir).ok().and_then(|_| Db::open(&dir.join("recent.db")).ok());
         let conn = conn.filter(|c| {
-            c.execute_batch(
+            c.batch(
                 "CREATE TABLE IF NOT EXISTS recent (
                     path   TEXT PRIMARY KEY NOT NULL,
                     name   TEXT NOT NULL,
@@ -46,12 +46,12 @@ impl RecentDb {
     /// The most recently opened projects, newest first.
     pub fn list(&self) -> Vec<RecentProject> {
         let Some(c) = &self.conn else { return Vec::new() };
-        let Ok(mut stmt) = c.prepare("SELECT name, path, opened FROM recent ORDER BY opened DESC LIMIT ?1") else { return Vec::new() };
-        stmt.query_map(params![LIMIT as i64], |r| {
-            Ok(RecentProject { name: r.get(0)?, path: PathBuf::from(r.get::<_, String>(1)?), opened: r.get::<_, i64>(2)? as u64 })
-        })
-        .map(|rows| rows.filter_map(Result::ok).collect())
-        .unwrap_or_default()
+        let rows = c.query("SELECT name, path, opened FROM recent ORDER BY opened DESC LIMIT ?1", &[(LIMIT as i64).into()]).unwrap_or_default();
+        rows.iter()
+            .filter_map(|r| {
+                Some(RecentProject { name: r[0].text()?.to_string(), path: PathBuf::from(r[1].text()?), opened: r[2].int()? as u64 })
+            })
+            .collect()
     }
 
     /// Records that `path` was opened or saved now.
@@ -63,18 +63,18 @@ impl RecentDb {
         if let Some(c) = &self.conn {
             let sql = "INSERT INTO recent (path, name, opened) VALUES (?1, ?2, ?3)
                        ON CONFLICT(path) DO UPDATE SET name = excluded.name, opened = excluded.opened";
-            if let Err(e) = c.execute(sql, params![path.to_string_lossy(), name, opened as i64]) {
+            if let Err(e) = c.execute(sql, &[Value::from(path.to_string_lossy().into_owned()), name.into(), (opened as i64).into()]) {
                 log::warn!("recent projects database: {e}");
             }
             // Keep the table small.
-            let _ = c.execute("DELETE FROM recent WHERE path NOT IN (SELECT path FROM recent ORDER BY opened DESC LIMIT 100)", []);
+            let _ = c.execute("DELETE FROM recent WHERE path NOT IN (SELECT path FROM recent ORDER BY opened DESC LIMIT 100)", &[]);
         }
     }
 
     /// Forgets `path` (a project that moved, e.g. after an upgrade).
     pub fn remove(&self, path: &Path) {
         if let Some(c) = &self.conn {
-            let _ = c.execute("DELETE FROM recent WHERE path = ?1", params![path.to_string_lossy()]);
+            let _ = c.execute("DELETE FROM recent WHERE path = ?1", &[Value::from(path.to_string_lossy().into_owned())]);
         }
     }
 

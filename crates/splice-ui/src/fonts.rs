@@ -1,10 +1,7 @@
 use egui::{FontData, FontDefinitions, FontFamily, FontId, TextStyle};
 use std::sync::Arc;
 
-const UI_REGULAR: &[u8] = include_bytes!("../../../assets/fonts/InstrumentSans-Regular.ttf");
-const UI_SEMIBOLD: &[u8] = include_bytes!("../../../assets/fonts/InstrumentSans-SemiBold.ttf");
-const MONO: &[u8] = include_bytes!("../../../assets/fonts/RedHatMono-Medium.ttf");
-const ICONS: &[u8] = include_bytes!("../../../assets/fonts/TablerIcons-Subset.ttf");
+use splice_assets::{require, ICONS, MONO, UI_REGULAR, UI_SEMIBOLD};
 
 /// Name of the semibold family (`FontFamily::Name`).
 pub const SEMIBOLD: &str = "semibold";
@@ -28,10 +25,10 @@ pub fn install(ctx: &egui::Context) {
     let mut add = |name: &str, bytes: &'static [u8]| {
         defs.font_data.insert(name.into(), Arc::new(FontData::from_static(bytes)));
     };
-    add("instrument", UI_REGULAR);
-    add("instrument-semibold", UI_SEMIBOLD);
-    add("redhat-mono", MONO);
-    add("tabler", ICONS);
+    add("instrument", require(UI_REGULAR));
+    add("instrument-semibold", require(UI_SEMIBOLD));
+    add("redhat-mono", require(MONO));
+    add("tabler", require(ICONS));
 
     let fallbacks: Vec<String> = defs.families.get(&FontFamily::Proportional).cloned().unwrap_or_default();
     let family = |first: &str| {

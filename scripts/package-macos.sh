@@ -13,12 +13,12 @@ TARGET=$1; FFDIR=$2; ARCH=$3
 VERSION=$(grep -m1 '^version' Cargo.toml | cut -d'"' -f2)
 BUILD=${SPLICE_BUILD:-0}
 
-cargo build --release --target "$TARGET" -p splice
+scripts/build-dynamic.sh "$TARGET"
 
 STAGE=target/macos-$ARCH
 APP="$STAGE/dmg/Splice.app"
 rm -rf "$STAGE" && mkdir -p "$APP/Contents/MacOS/bin" "$APP/Contents/Resources/licenses" dist
-cp "target/$TARGET/release/splice" "$APP/Contents/MacOS/splice"
+cp target/dynamic/stage/* "$APP/Contents/MacOS/"
 cp "$FFDIR/ffmpeg" "$FFDIR/ffprobe" "$APP/Contents/MacOS/bin/"
 chmod +x "$APP/Contents/MacOS/splice" "$APP/Contents/MacOS/bin/"*
 cp assets/brand/splice.icns "$APP/Contents/Resources/splice.icns"

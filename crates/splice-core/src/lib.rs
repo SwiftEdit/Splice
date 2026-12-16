@@ -4,6 +4,9 @@
 //! serialisable. The playback engine works on immutable `Arc<Timeline>`
 //! snapshots, so an edit never has to pause or lock the player.
 
+#[cfg(feature = "dynamic")]
+use splice_deps as _;
+
 pub mod config_file;
 pub mod format;
 pub mod anim;
