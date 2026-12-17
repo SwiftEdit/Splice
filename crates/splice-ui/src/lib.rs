@@ -2,6 +2,10 @@
 
 #[cfg(feature = "dynamic")]
 use splice_deps as _;
+#[cfg(feature = "dynamic")]
+use splice_deps_egui as _;
+#[cfg(feature = "dynamic")]
+use splice_deps_gpui as _;
 
 pub mod brand;
 pub mod fonts;

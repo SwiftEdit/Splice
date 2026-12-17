@@ -10,6 +10,8 @@ members = [
     "crates/splice-assets",
     "crates/d89_formats",
     "crates/splice-deps",
+    "crates/splice-deps-egui",
+    "crates/splice-deps-gpui",
     "apps/splice",
     "apps/splice-installer",
 ]
@@ -31,6 +33,8 @@ splice-db = { path = "crates/splice-db" }
 splice-assets = { path = "crates/splice-assets" }
 d89_formats = { path = "crates/d89_formats" }
 splice-deps = { path = "crates/splice-deps" }
+splice-deps-egui = { path = "crates/splice-deps-egui" }
+splice-deps-gpui = { path = "crates/splice-deps-gpui" }
 
 eframe = { version = "0.38", default-features = false, features = ["glow", "default_fonts", "x11", "wayland"] }
 egui = "0.38"

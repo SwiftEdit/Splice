@@ -9,10 +9,12 @@ crate-type = ["rlib", "dylib"]
 
 [features]
 # Dynamic build: take third-party crates from splice-deps (scripts/build-dynamic.sh).
-dynamic = ["dep:splice-deps", "splice-assets/dynamic"]
+dynamic = ["dep:splice-deps", "dep:splice-deps-egui", "dep:splice-deps-gpui", "splice-assets/dynamic"]
 
 [dependencies]
 splice-deps = { workspace = true, optional = true }
+splice-deps-egui = { workspace = true, optional = true }
+splice-deps-gpui = { workspace = true, optional = true }
 egui.workspace = true
 gpui.workspace = true
 resvg = "0.50"

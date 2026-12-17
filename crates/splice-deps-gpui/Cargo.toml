@@ -1,0 +1,16 @@
+[package]
+name = "splice-deps-gpui"
+version.workspace = true
+edition.workspace = true
+description = "Dynamic builds only: GPUI (gpui, gpui_platform) in their own library"
+
+[lib]
+crate-type = ["dylib"]
+# Nothing to test; a test binary cannot link this dylib with a static std.
+test = false
+doctest = false
+
+[dependencies]
+splice-deps.workspace = true
+gpui.workspace = true
+gpui_platform.workspace = true

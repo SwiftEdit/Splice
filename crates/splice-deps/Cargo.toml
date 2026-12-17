@@ -2,10 +2,13 @@
 name = "splice-deps"
 version.workspace = true
 edition.workspace = true
-description = "Dynamic builds only: every third-party crate of Splice in one library, so the Splice libraries share them"
+description = "Dynamic builds only: the shared third-party crates of Splice in one library (egui and GPUI have their own)"
 
 [lib]
 crate-type = ["dylib"]
+# Nothing to test; a test binary cannot link this dylib with a static std.
+test = false
+doctest = false
 
 [dependencies]
 serde.workspace = true
@@ -18,10 +21,6 @@ cpal.workspace = true
 arc-swap.workspace = true
 parking_lot.workspace = true
 png.workspace = true
-egui.workspace = true
-eframe.workspace = true
-gpui.workspace = true
-gpui_platform.workspace = true
 resvg = "0.50"
 image.workspace = true
 unicode-segmentation = "1"
@@ -29,3 +28,42 @@ rfd.workspace = true
 dirs.workspace = true
 uuid.workspace = true
 env_logger.workspace = true
+
+# Used by both egui and GPUI: they must live here, not in either of their
+# libraries (a crate may only be linked into one library). Found with
+# scripts/deps-overlap.sh (every platform); rerun it when egui or GPUI is updated.
+accesskit = { version = "0.25", default-features = false }
+pin-project-lite = { version = "0.2", default-features = false }
+rustc-hash = { version = "2", default-features = false }
+web-time = { version = "1", default-features = false }
+euclid = { version = "0.22", default-features = false }
+profiling = { version = "1", default-features = false }
+thiserror = { version = "2", default-features = false }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+polling = { version = "3", default-features = false }
+slab = { version = "0.4", default-features = false }
+tracing = { version = "0.1", default-features = false }
+tracing-core = { version = "0.1", default-features = false }
+
+[target.'cfg(windows)'.dependencies]
+static_assertions = { version = "1", default-features = false }
+windows-targets = { version = "0.52", default-features = false }
+
+[target.'cfg(all(windows, target_env = "msvc", target_arch = "x86_64"))'.dependencies]
+windows_x86_64_msvc = { version = "0.52", default-features = false }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+block2 = { version = "0.5", default-features = false }
+core-foundation-sys = { version = "0.8", default-features = false }
+dispatch = { version = "0.2", default-features = false }
+foreign-types = { version = "0.5", default-features = false }
+foreign-types-shared = { version = "0.3", default-features = false }
+objc-sys = { version = "0.3", default-features = false }
+objc2 = { version = "0.5", default-features = false }
+objc2-app-kit = { version = "0.2", default-features = false }
+objc2-core-data = { version = "0.2", default-features = false }
+objc2-core-image = { version = "0.2", default-features = false }
+objc2-foundation = { version = "0.2", default-features = false }
+objc2-metal = { version = "0.2", default-features = false }
+objc2-quartz-core = { version = "0.2", default-features = false }

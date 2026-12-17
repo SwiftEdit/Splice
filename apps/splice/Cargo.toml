@@ -15,10 +15,12 @@ path = "src/main.rs"
 
 [features]
 # Dynamic build: take third-party crates from splice-deps (scripts/build-dynamic.sh).
-dynamic = ["dep:splice-deps", "splice-core/dynamic", "splice-media/dynamic", "splice-engine/dynamic", "splice-ui/dynamic", "splice-fx/dynamic", "splice-assets/dynamic", "splice-db/dynamic"]
+dynamic = ["dep:splice-deps", "dep:splice-deps-egui", "dep:splice-deps-gpui", "splice-core/dynamic", "splice-media/dynamic", "splice-engine/dynamic", "splice-ui/dynamic", "splice-fx/dynamic", "splice-assets/dynamic", "splice-db/dynamic"]
 
 [dependencies]
 splice-deps = { workspace = true, optional = true }
+splice-deps-egui = { workspace = true, optional = true }
+splice-deps-gpui = { workspace = true, optional = true }
 splice-core.workspace = true
 splice-media.workspace = true
 splice-engine.workspace = true

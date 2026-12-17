@@ -1,0 +1,16 @@
+[package]
+name = "splice-deps-egui"
+version.workspace = true
+edition.workspace = true
+description = "Dynamic builds only: egui and eframe in their own library"
+
+[lib]
+crate-type = ["dylib"]
+# Nothing to test; a test binary cannot link this dylib with a static std.
+test = false
+doctest = false
+
+[dependencies]
+splice-deps.workspace = true
+egui.workspace = true
+eframe.workspace = true

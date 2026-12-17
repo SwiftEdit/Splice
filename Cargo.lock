@@ -5160,6 +5160,8 @@ dependencies = [
  "splice-core",
  "splice-db",
  "splice-deps",
+ "splice-deps-egui",
+ "splice-deps-gpui",
  "splice-engine",
  "splice-fx",
  "splice-media",
@@ -5204,27 +5206,68 @@ dependencies = [
 name = "splice-deps"
 version = "0.1.0"
 dependencies = [
+ "accesskit",
  "arc-swap",
+ "block2 0.5.1",
+ "core-foundation-sys",
  "cpal",
  "dirs",
- "eframe",
- "egui",
+ "dispatch",
  "env_logger",
- "gpui",
- "gpui_platform",
+ "euclid",
+ "foreign-types",
+ "foreign-types-shared",
  "image",
  "log",
+ "objc-sys",
+ "objc2 0.5.3",
+ "objc2-app-kit 0.2.2",
+ "objc2-core-data",
+ "objc2-core-image",
+ "objc2-foundation 0.2.2",
+ "objc2-metal 0.2.2",
+ "objc2-quartz-core 0.2.2",
  "parking_lot",
+ "pin-project-lite",
  "png",
+ "polling",
+ "profiling",
  "resvg 0.50.0",
  "rfd",
  "ron",
+ "rustc-hash 2.1.4",
  "serde",
  "serde_json",
+ "slab",
+ "static_assertions",
  "sysinfo 0.40.5",
+ "thiserror 2.0.21",
+ "tracing",
+ "tracing-core",
  "unicode-segmentation",
  "uuid",
+ "web-time",
+ "windows-targets",
+ "windows_x86_64_msvc",
  "zip",
+]
+
+[[package]]
+name = "splice-deps-egui"
+version = "0.1.0"
+dependencies = [
+ "eframe",
+ "egui",
+ "splice-deps",
+]
+
+[[package]]
+name = "splice-deps-gpui"
+version = "0.1.0"
+dependencies = [
+ "gpui",
+ "gpui_platform",
+ "splice-deps",
 ]
 
 [[package]]
@@ -5291,6 +5334,8 @@ dependencies = [
  "resvg 0.50.0",
  "splice-assets",
  "splice-deps",
+ "splice-deps-egui",
+ "splice-deps-gpui",
  "unicode-segmentation",
 ]
 
