@@ -29,25 +29,18 @@ pub use uuid;
 pub use zip;
 
 // Shared by egui and GPUI (see Cargo.toml).
-pub use accesskit;
 pub use euclid;
 pub use profiling;
 pub use thiserror;
+pub use accesskit;
 pub use pin_project_lite;
-pub use rustc_hash;
 pub use web_time;
 
 #[cfg(target_os = "linux")]
 pub use {polling, slab, tracing, tracing_core};
 
 #[cfg(windows)]
-pub use {static_assertions, windows_targets};
-
-#[cfg(all(windows, target_env = "msvc", target_arch = "x86_64"))]
-pub use windows_x86_64_msvc;
+pub use static_assertions;
 
 #[cfg(target_os = "macos")]
-pub use {
-    block2, core_foundation_sys, dispatch, foreign_types, foreign_types_shared, objc_sys, objc2, objc2_app_kit,
-    objc2_core_data, objc2_core_image, objc2_foundation, objc2_metal, objc2_quartz_core,
-};
+pub use {block2, core_foundation_sys, dispatch, foreign_types, foreign_types_shared, objc_sys, objc2, objc2_app_kit, objc2_foundation};

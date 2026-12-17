@@ -3,7 +3,10 @@
 # (on any platform Splice ships for). Every crate listed must be added to
 # crates/splice-deps (Cargo.toml + lib.rs), else the dynamic build fails
 # with "cannot satisfy dependencies so `<crate>` only shows up once".
-# Run after updating egui or GPUI. Exit code 1 when something is missing.
+# Also checks that splice-deps adds no crate the normal build does not have
+# (a crate listed there that the build otherwise lacks is compiled with
+# default features off and can fail, e.g. no_std on macOS).
+# Run after updating egui or GPUI. Exit code 1 when something is wrong.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 status=0
@@ -29,6 +32,12 @@ for t in x86_64-unknown-linux-gnu x86_64-pc-windows-msvc aarch64-apple-darwin x8
         if (p[1] == "splice-deps-egui" && in_["splice-deps-gpui", p[2]] && !in_["splice-deps", p[2]] && p[2] !~ /^splice-deps /) print p[2]
       }
     }' | sort)
+  base=$(cargo tree -q -e normal --target "$t" -p splice --prefix none -f '{p}' | sed 's/ (.*//' | sort -u)
+  dyn=$(cargo tree -q -e normal --target "$t" -p splice --features splice/dynamic --prefix none -f '{p}' | sed 's/ (.*//' | grep -v '^splice-deps' | sort -u)
+  extra=$(comm -13 <(echo "$base") <(echo "$dyn"))
+  if [[ -n "$extra" ]]; then
+    echo "$t: in splice-deps but not in the normal build (remove):"; echo "$extra" | sed 's/^/  /'; status=1
+  fi
   if [[ -n "$out" ]]; then
     echo "$t: linked by both splice_deps_egui and splice_deps_gpui:"; echo "$out" | sed 's/^/  /'; status=1
   fi

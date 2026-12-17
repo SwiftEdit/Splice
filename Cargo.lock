@@ -5222,11 +5222,7 @@ dependencies = [
  "objc-sys",
  "objc2 0.5.3",
  "objc2-app-kit 0.2.2",
- "objc2-core-data",
- "objc2-core-image",
  "objc2-foundation 0.2.2",
- "objc2-metal 0.2.2",
- "objc2-quartz-core 0.2.2",
  "parking_lot",
  "pin-project-lite",
  "png",
@@ -5235,7 +5231,6 @@ dependencies = [
  "resvg 0.50.0",
  "rfd",
  "ron",
- "rustc-hash 2.1.4",
  "serde",
  "serde_json",
  "slab",
@@ -5247,8 +5242,6 @@ dependencies = [
  "unicode-segmentation",
  "uuid",
  "web-time",
- "windows-targets",
- "windows_x86_64_msvc",
  "zip",
 ]
 

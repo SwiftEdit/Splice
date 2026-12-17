@@ -32,13 +32,12 @@ env_logger.workspace = true
 # Used by both egui and GPUI: they must live here, not in either of their
 # libraries (a crate may only be linked into one library). Found with
 # scripts/deps-overlap.sh (every platform); rerun it when egui or GPUI is updated.
-accesskit = { version = "0.25", default-features = false }
-pin-project-lite = { version = "0.2", default-features = false }
-rustc-hash = { version = "2", default-features = false }
-web-time = { version = "1", default-features = false }
 euclid = { version = "0.22", default-features = false }
 profiling = { version = "1", default-features = false }
 thiserror = { version = "2", default-features = false }
+accesskit = { version = "0.25", default-features = false }
+pin-project-lite = { version = "0.2", default-features = false }
+web-time = { version = "1", default-features = false }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 polling = { version = "3", default-features = false }
@@ -48,10 +47,6 @@ tracing-core = { version = "0.1", default-features = false }
 
 [target.'cfg(windows)'.dependencies]
 static_assertions = { version = "1", default-features = false }
-windows-targets = { version = "0.52", default-features = false }
-
-[target.'cfg(all(windows, target_env = "msvc", target_arch = "x86_64"))'.dependencies]
-windows_x86_64_msvc = { version = "0.52", default-features = false }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 block2 = { version = "0.5", default-features = false }
@@ -62,8 +57,4 @@ foreign-types-shared = { version = "0.3", default-features = false }
 objc-sys = { version = "0.3", default-features = false }
 objc2 = { version = "0.5", default-features = false }
 objc2-app-kit = { version = "0.2", default-features = false }
-objc2-core-data = { version = "0.2", default-features = false }
-objc2-core-image = { version = "0.2", default-features = false }
 objc2-foundation = { version = "0.2", default-features = false }
-objc2-metal = { version = "0.2", default-features = false }
-objc2-quartz-core = { version = "0.2", default-features = false }
